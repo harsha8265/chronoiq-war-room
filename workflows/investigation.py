@@ -164,7 +164,7 @@ def build_fast_workflow():
     for a, b in [(START, "plan"), ("plan", "retrieve"), ("retrieve", "timeline"), ("timeline", "analyze"),
                  ("analyze", "report"), ("report", "verify"), ("verify", END)]:
         g.add_edge(a, b)
-    return g.compile()
+    return g.compile(checkpointer=False)  # nested inside Week 3 tools: never inherit a checkpointer
 
 
 @_timed("plan")
@@ -193,7 +193,7 @@ def build_single_workflow():
     for a, b in [(START, "plan"), ("plan", "retrieve"), ("retrieve", "timeline"), ("timeline", "investigate"),
                  ("investigate", "verify"), ("verify", END)]:
         g.add_edge(a, b)
-    return g.compile()
+    return g.compile(checkpointer=False)  # nested inside Week 3 tools: never inherit a checkpointer
 
 
 def build_workflow():
@@ -211,7 +211,7 @@ def build_workflow():
     g.add_edge("bump", "retrieve")
     g.add_edge("report", "verify")
     g.add_edge("verify", END)
-    return g.compile()
+    return g.compile(checkpointer=False)  # nested inside Week 3 tools: never inherit a checkpointer
 
 
 _WORKFLOW = None
