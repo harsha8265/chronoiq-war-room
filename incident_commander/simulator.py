@@ -62,7 +62,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     },
     "login-jwks": {
         "title": "Login failures after signing-key rotation",
-        "incident_id": "INC-002", "service": "api-gateway", "now": "2026-12-08T14:33:00Z",
+        "incident_id": "INC-002", "service": "api-gateway", "now": "2026-12-08T14:26:00Z",
         "description": "Logged-in users receive HTTP 401 on every page.",
         "config": {"api-gateway": {"jwks_cache_age_h": 19, "known_kids": ["k-2026-11"], "version": "gw-3.8.2"},
                    "auth-service": {"signing_kid": "k-2026-12", "version": "auth-5.1.0"}},

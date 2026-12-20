@@ -186,8 +186,9 @@ def _facts(s: IncidentState) -> str:
         parts.append("Hypotheses: " + json.dumps(ev.get("hypotheses", []))[:1200])
         parts.append("Evidence sources: " + ", ".join(e["source"] for e in ev.get("evidence", [])))
     if s.get("runbooks"):
-        parts.append("Runbooks retrieved: " + ", ".join(f"{r['runbook_id']} ({r['category']}, action {r['action_type']})"
-                                                       for r in s["runbooks"]))
+        parts.append("Runbooks retrieved: " + " | ".join(
+            f"{r['runbook_id']} {r['title']} (action {r['action_type']}; preconditions: {'; '.join(r['preconditions'])})"
+            for r in s["runbooks"]))
     hist = [f"{h['tool']}({json.dumps(h['args'])}) -> {'ok' if h['ok'] else 'FAILED: ' + str(h['error'])}"
             for h in s.get("tool_history", [])]
     parts.append("Tool history: " + ("; ".join(hist) if hist else "none"))
