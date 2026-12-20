@@ -25,6 +25,9 @@ from models.core import Chunk, Evidence
 log = logging.getLogger("chronoiq.retrieval")
 
 
+RERANK_STATUS: dict = {"available": True, "last_error": None}
+
+
 class TemporalLeakError(AssertionError):
     pass
 
@@ -111,9 +114,18 @@ def rerank(query: str, evidence: list[Evidence], top_n: int, s: Settings) -> lis
     if not evidence:
         return evidence
     from ingestion.pinecone_indexer import client
-    res = client().inference.rerank(model=s.rerank_model, query=query, top_n=min(top_n, len(evidence)),
-                                    documents=[{"id": e.chunk_id, "text": e.text} for e in evidence],
-                                    rank_fields=["text"], return_documents=False)
+    try:
+        res = client().inference.rerank(model=s.rerank_model, query=query, top_n=min(top_n, len(evidence)),
+                                        documents=[{"id": e.chunk_id, "text": e.text} for e in evidence],
+                                        rank_fields=["text"], return_documents=False)
+    except Exception as exc:  # degrade gracefully: keep the rank-fusion order (e.g. reranker quota exhausted)
+        log.warning("rerank unavailable (%s); falling back to RRF order", type(exc).__name__)
+        RERANK_STATUS["available"], RERANK_STATUS["last_error"] = False, f"{type(exc).__name__}: {str(exc)[:160]}"
+        out = [e.model_copy() for e in evidence[:top_n]]
+        for e in out:
+            e.methods = sorted(set(e.methods) | {"rrf-only"})
+        return out
+    RERANK_STATUS["available"] = True
     out = []
     for row in res.data:
         e = evidence[row.index].model_copy()
