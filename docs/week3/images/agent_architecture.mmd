@@ -1,0 +1,26 @@
+flowchart TB
+  U(["Operator in Streamlit<br/>objective · approve / reject / revise"]) --> O["Observe"]
+  O --> C{"Incident Commander<br/>(model decision + deterministic guards)"}
+  C -- "call read-only tool" --> R["Run tool<br/>retry transient ≤2 · mark permanent"]
+  R --> C
+  C -- "evidence sufficient" --> P["Remediation planner<br/>runbook-backed proposal"]
+  P --> V{"Policy validation<br/>allowlist · bounds · known-good value"}
+  V -- "invalid (bounded re-plan)" --> P
+  V -- "valid" --> A["⏸ Human approval<br/>LangGraph interrupt · SQLite checkpoint"]
+  A -- "revise → new plan version" --> P
+  A -- "reject" --> REP
+  A -- "approve (grant bound approval)" --> X["Execute approved remediation<br/>approval + idempotency checked in tool"]
+  X --> Y["Verify recovery independently<br/>runbook thresholds"]
+  Y -- "verified" --> REP["Incident report<br/>resolved / rejected / escalated"]
+  Y -- "not recovered" --> E["Escalate"]
+  X -- "execution failed" --> E
+  C -- "escalate (insufficient evidence · budget · tools down)" --> E
+  E --> REP
+  classDef ro fill:#e8f1fc,stroke:#257de0,color:#191919
+  classDef wr fill:#fdecef,stroke:#d6336c,color:#191919
+  classDef hu fill:#fff3e6,stroke:#f47230,color:#191919
+  classDef ok fill:#e6f7f2,stroke:#00a888,color:#191919
+  class R,Y ro
+  class X wr
+  class A,U hu
+  class REP ok

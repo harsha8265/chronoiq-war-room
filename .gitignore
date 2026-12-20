@@ -21,3 +21,4 @@ data/*.sqlite-*
 demo/
 scripts/record_demo.py
 scripts/demo_slides.py
+data/evaluation/agent_run_log.txt

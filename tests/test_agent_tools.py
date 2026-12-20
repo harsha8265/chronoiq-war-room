@@ -150,3 +150,10 @@ def test_langchain_tool_registry(env):
                                        "inspect_deployment_history", "retrieve_operational_runbook",
                                        "execute_approved_remediation", "verify_service_recovery"]
     assert "STATE CHANGING" in tools[4].description
+
+
+def test_receipt_and_approval_store_identical_canonical_params(env):
+    sim, key, ctx = env
+    apr = approve(sim, key)
+    T.execute_approved_remediation(ctx, apr, 1, "restore_config", RESTORE, "RB-001", sim=sim)
+    assert sim.receipts()[0]["params"] == sim.approval(apr)["params"] == policy.canonical(RESTORE)

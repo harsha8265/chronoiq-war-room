@@ -1,43 +1,59 @@
-# ChronoIQ: Temporal Hybrid GraphRAG Investigation Engine
+# ChronoIQ: Agentic Incident Commander
 
-*Every event has a story. Every conclusion needs evidence.*
+*From evidence to resolution, with humans in control.*
 
-**🎥 [Demo video (5 min)](https://drive.google.com/file/d/1hpQI1CHkz9tvjeyER8fDnvKSiL7Xsk-N/view?usp=drive_link)** · **📄 [Project documentation (Google Doc)](https://docs.google.com/document/d/19C1HX5aOynoXFkK3t9aS4WdU-IpmQ0Ui3jQLU_eXjXw/edit?usp=drive_link)**
+A human-governed autonomous incident-response agent. It investigates a production incident by choosing its own tools step by step, proposes a runbook-backed fix, **pauses for human approval**, executes only the exact approved action in a **stateful sandbox simulator**, **independently verifies recovery**, and then resolves or escalates.
 
-ChronoIQ is an evidence-grounded investigation engine for production incidents. It reconstructs what happened, weighs competing hypotheses against supporting and contradicting evidence, and answers **"what was known at time T?"** without hindsight. Evidence that was not yet observable at the chosen cutoff can't enter retrieval, the graph, the timeline or the final report.
+> ⚠️ All operational execution is **simulated** in a local SQLite simulator. No real infrastructure is ever accessed.
 
-## How it differs from normal RAG
+The Gen Academy, Week 3 ("Build Your AI Agent"): bring-your-own use case, Track 2 (LangChain + LangGraph).
 
-| Normal RAG | ChronoIQ |
+Docs: [agent framework](docs/week3/agent_framework.md) · [architecture](docs/week3/architecture.md) · [evaluation report](docs/week3/evaluation_report.md) · [project report](docs/week3/project_report.md) · [demo script](docs/week3/demo_script.md)
+
+## How it differs from Week 2
+
+| Week 2 ChronoIQ (RAG) | Week 3 Incident Commander (agent) |
 |---|---|
-| Uses every document it can find | Uses only documents **observable at the cutoff**: `event_time` and `observed_time` are tracked separately |
-| Dense similarity only | Dense + sparse (Pinecone) + 2-hop temporal-graph proximity, fused with Reciprocal Rank Fusion → rerank |
-| Generates one answer | LangGraph agents: planner → timeline → hypotheses → evidence assessment → critic (bounded loop) → report → verification |
-| Citations are decorative | Citations are verified to exist, to have been retrieved and to be temporally eligible, and are then checked semantically. Unsupported findings are labelled `[UNVERIFIED]` |
-| Confident guesses | Categorical hypothesis status and explicit "insufficient evidence" answers |
+| Answers "what happened, and what was known at time T?" | Decides what to investigate next, which tool to call, whether evidence suffices, and what to fix |
+| One retrieval pipeline per question | A model-driven loop over 6 typed tools, with budgets, retries and fallbacks |
+| Recommends; never acts | Executes approved sandbox remediation, then verifies the outcome independently |
+| Stateless per question | Persistent per-incident workflow state (LangGraph SQLite checkpoints) that survives restarts |
+| No write actions | A human approves, rejects or revises every state-changing action |
 
-## Features
-
-- **Knowledge Time Machine:** slide the observation cutoff, and retrieval, graph and timeline change live.
-- An interactive Plotly timeline showing event time versus observation time, with delayed knowledge drawn as dashed lines.
-- Hypothesis comparison, an evidence explorer (retrieval method, ranks, timestamps), and a PyVis graph that shows provenance and marks inferred edges.
-- A four-way RAG comparison (dense / hybrid / temporal hybrid / ChronoIQ) and an evaluation dashboard built from saved, measured results.
-- A **Chat** tab: a conversational front end over the same RAG system, with cited sources and the Time Machine cutoff applied.
-- LangChain primitives: a `BaseRetriever` over the hybrid temporal pipeline, LCEL chains for every agent call, and `RecursiveCharacterTextSplitter` for long records.
-
-**Full project write-up (single document):** [docs/ChronoIQ_submission.md](docs/ChronoIQ_submission.md): report, RAG framework, architecture, prompts, evaluation validity, results and demo outline.
-
-Details: [docs/architecture.md](docs/architecture.md) · [docs/rag_framework.md](docs/rag_framework.md) · [docs/demo_script.md](docs/demo_script.md) · [evaluation report](data/evaluation/evaluation_report.md) · [evaluation validity](docs/evaluation_validity.md)
+**Provenance:** this repository started from a copy of the Week 2 project (`harsha8265/chronoiq` at commit `e9aad95`). Reused: temporal hybrid retrieval (Pinecone dense + sparse, RRF, graph ranking, rerank), the knowledge graph, ingestion, models, the Week 2 workflows and their tests. Week 2 docs are under `docs/week2/`. The Week 2 repository itself was not modified.
 
 ## Architecture
 
-![ChronoIQ architecture](docs/images/architecture.png)
+![Agent architecture](docs/week3/images/agent_architecture.png)
 
-![Investigation modes](docs/images/workflow.png)
+**Tools**
 
-## Technology stack
+| Tool | Type | What it does |
+|---|---|---|
+| `inspect_service_health` | read-only | Current simulated metrics for a service |
+| `search_incident_evidence` | read-only | Week 2 temporal hybrid GraphRAG, using the scenario's current time as the observation cutoff |
+| `inspect_deployment_history` | read-only | Deployments and config diffs before now |
+| `retrieve_operational_runbook` | read-only | Approved runbooks; runbook notes are quarantined as untrusted |
+| `execute_approved_remediation` | **state-changing** | Mutates the simulator only with a matching human approval and an idempotency key |
+| `verify_service_recovery` | read-only | Compares post-action metrics with the runbook's thresholds |
 
-Python 3.11 · LangGraph · LangChain (langchain-openai through OpenRouter) · Pydantic · Pinecone serverless with integrated `llama-text-embed-v2`, `pinecone-sparse-english-v0` and `bge-reranker-v2-m3` · NetworkX · Streamlit · Plotly · PyVis · Pytest. Default models: `anthropic/claude-sonnet-5.5` for reasoning and `anthropic/claude-haiku-5.5` for planner, critic, verifier and judge. Both can be changed in `.env`.
+**Model versus code.** The model decides the next tool, writes the remediation plan and writes the report narrative. Code handles authorization, argument validation, budgets, retries, idempotency, state mutation, verification thresholds and the terminal status.
+
+**Memory.**
+- *Knowledge:* the Pinecone corpus, in its own namespace `chronoiq-week3`.
+- *Workflow:* LangGraph checkpoints in `data/agent_state.sqlite`.
+- *Operational state, approvals, receipts and the audit trail:* `data/simulator_state.sqlite`.
+
+Everything persists until you delete those files.
+
+**Human approval.** LangGraph `interrupt()` pauses the persisted thread. The Approval Center offers **Approve** (creates an approval bound to the incident, thread, plan version, action and exact parameters), **Reject** (nothing executes) or **Request revision** (invalidates the plan and produces a new version needing fresh approval).
+
+**Error handling.**
+- Transient read failures are retried up to 2 times with backoff; permanent failures are never retried, and the agent switches source or escalates.
+- If the model fails or returns an invalid decision, a deterministic fallback policy takes over.
+- Remediation is never blindly retried, because receipts reconcile the outcome.
+- Budgets of 12 tool calls and 3 planning rounds stop runs safely.
+- The app has failure-injection controls for demos.
 
 ## Setup (Windows PowerShell)
 
@@ -45,38 +61,35 @@ Python 3.11 · LangGraph · LangChain (langchain-openai through OpenRouter) · P
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env      # then set OPENROUTER_API_KEY and PINECONE_API_KEY
+copy .env.example .env     # set OPENROUTER_API_KEY and PINECONE_API_KEY
+python -m scripts.ingest   # indexes the synthetic corpus into the chronoiq-week3 namespace
+streamlit run app.py
 ```
-
-On macOS or Linux, use `python3.11 -m venv .venv && source .venv/bin/activate`.
 
 ## Run
 
 ```powershell
-python -m ingestion.dataset_generator   # regenerate the synthetic corpus (deterministic)
-python -m scripts.ingest                 # chunk, build graph, create Pinecone indexes, upsert, verify
-streamlit run app.py                     # dashboard at http://localhost:8501
-python -m evaluation.run --fresh         # 25 questions x 4 variants (calls Pinecone + OpenRouter)
-python -m evaluation.report              # writes data/evaluation/evaluation_report.md
-python -m scripts.build_submission       # rebuilds docs/ChronoIQ_submission.md from the docs and results
-pytest -q                                # offline unit tests (no API keys needed)
+streamlit run app.py                       # Incident Commander, Knowledge Investigation, History, Evaluation
+python -m evaluation.agent_benchmark       # 17-scenario end-to-end benchmark (live models + Pinecone)
+pytest -q                                  # offline tests with mocked models
 ```
 
-In VS Code, use the launch configurations **ChronoIQ: Streamlit / Ingest / Evaluate / Pytest**.
+## Scenarios
 
-## Data
+| Scenario | What happens |
+|---|---|
+| `checkout-pool` | DB pool cut from 100 to 20 → restore to 100 |
+| `checkout-pool-retry-storm` | The restore works technically, but the service does not recover → escalate |
+| `login-jwks` | Stale JWKS after key rotation → restart api-gateway |
+| `inventory-unconfirmed` | Root cause not established → escalate |
 
-All data is **synthetic**: a fictional company, people, vendor and tickets. There are three incidents: a checkout DB-pool outage, a JWT key-rotation login failure, and an inventory oversell whose root cause is deliberately left unconfirmed. They include misleading human assumptions, corrections, delayed observations, distractors and one prompt-injection message. Benchmark ground truth is kept in `evaluation/benchmark_data.py` and is never indexed.
+Failure injection: a temporary or permanent monitoring failure, evidence search being unavailable, or remediation execution failing.
 
 ## Known limitations
 
-- Three investigation modes: single-call (default, P95 10.8s, meets every evaluation target), fast (24s) and full critic loop (90s). Simple temporal hybrid RAG (variant C) is the most accurate on plain answers (0.97) at about 5s.
-- Several prompt rules and metric definitions were refined after seeing benchmark results (documented in the report). Hold-out questions are needed to rule out overfitting.
-- The graph improves recall only when vector candidates are scarce (+0.10 at top-5, neutral at top-20). See the ablations in the evaluation report.
-- The corpus is small (60 documents) and synthetic, and it was written by the system's builder, so the benchmark is indicative only.
-- Graph relationships come from rules and synthetic annotations (entities, events), not from learned extraction.
-- Correctness, faithfulness and abstention are graded by an LLM judge, which is noisy.
-- Timestamps in the dashboard are UTC only.
+- The simulator, its recovery rules and the incidents are synthetic and deterministic. The benchmark shows control flow, governance and resilience, not production reliability.
+- Live behaviour depends on the model, and each benchmark scenario is run once.
+- Approvals happen in the Streamlit session, with no identity provider or multi-approver workflow.
 
 ## License
 

@@ -263,7 +263,7 @@ class Simulator:
         with self._conn() as c:
             c.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                       (r["action_id"], r["idempotency_key"], r["incident_key"], r["thread_id"], r["approval_id"],
-                       r["action_type"], json.dumps(r["params"], sort_keys=True), r["status"],
+                       r["action_type"], json.dumps(r["params"], sort_keys=True, separators=(",", ":")), r["status"],
                        json.dumps(r.get("before")), json.dumps(r.get("after")), r.get("error"), r["executed_at"]))
 
     def receipts(self, incident_key: str | None = None) -> list[dict]:

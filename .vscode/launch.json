@@ -1,9 +1,48 @@
 {
   "version": "0.2.0",
   "configurations": [
-    {"name": "ChronoIQ: Streamlit", "type": "debugpy", "request": "launch", "module": "streamlit", "args": ["run", "app.py"], "envFile": "${workspaceFolder}/.env", "justMyCode": true},
-    {"name": "ChronoIQ: Ingest", "type": "debugpy", "request": "launch", "module": "scripts.ingest", "envFile": "${workspaceFolder}/.env"},
-    {"name": "ChronoIQ: Evaluate", "type": "debugpy", "request": "launch", "module": "scripts.evaluate", "envFile": "${workspaceFolder}/.env"},
-    {"name": "ChronoIQ: Pytest", "type": "debugpy", "request": "launch", "module": "pytest", "args": ["-q"], "envFile": "${workspaceFolder}/.env"}
+    {
+      "name": "Incident Commander: Streamlit",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run",
+        "app.py"
+      ],
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "ChronoIQ: Ingest",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.ingest",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "ChronoIQ: Evaluate",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.evaluate",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "ChronoIQ: Pytest",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "-q"
+      ],
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Incident Commander: Agent benchmark",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "evaluation.agent_benchmark",
+      "envFile": "${workspaceFolder}/.env"
+    }
   ]
 }
