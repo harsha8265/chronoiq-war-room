@@ -1,0 +1,36 @@
+{
+ "runbook_id": "RB-003",
+ "title": "Stale JWKS cache after signing-key rotation",
+ "category": "auth_signature_invalid",
+ "applies_to": [
+  "api-gateway"
+ ],
+ "symptoms": [
+  "HTTP 401 spike with AUTH_SIG_INVALID",
+  "kid not found in cached JWKS"
+ ],
+ "preconditions": [
+  "auth-service signs with a kid that api-gateway's cached JWKS does not contain"
+ ],
+ "action_type": "restart_service",
+ "allowed_parameters": {
+  "service": [
+   "api-gateway"
+  ]
+ },
+ "procedure": [
+  "Restart api-gateway to force a JWKS refresh"
+ ],
+ "expected_effects": [
+  "401 rate returns below 1%"
+ ],
+ "risks": [
+  "Brief connection drops during restart"
+ ],
+ "rollback": "None required; restart is idempotent",
+ "verification": {
+  "service": "api-gateway",
+  "max_error_rate": 0.01,
+  "required_status": "healthy"
+ }
+}

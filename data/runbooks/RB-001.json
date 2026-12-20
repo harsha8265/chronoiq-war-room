@@ -1,0 +1,51 @@
+{
+ "runbook_id": "RB-001",
+ "title": "Database connection pool misconfiguration",
+ "category": "db_pool_exhaustion",
+ "applies_to": [
+  "checkout-service"
+ ],
+ "symptoms": [
+  "ERR_DB_042 connection acquisition timeouts",
+  "db connection utilisation at 100%",
+  "request timeouts"
+ ],
+ "preconditions": [
+  "A configuration change reduced db.pool.max_size below the ADR-011 minimum of 80",
+  "The previous known-good value is recorded in deployment history"
+ ],
+ "action_type": "restore_config",
+ "allowed_parameters": {
+  "service": [
+   "checkout-service"
+  ],
+  "property": [
+   "db.pool.max_size"
+  ],
+  "value": {
+   "min": 80,
+   "max": 120
+  }
+ },
+ "procedure": [
+  "Restore db.pool.max_size to the previous known-good value from the config diff",
+  "Do not roll back unrelated code deployments in the same step"
+ ],
+ "expected_effects": [
+  "db connection utilisation below 85%",
+  "error rate below 1%",
+  "p95 latency below 1000 ms"
+ ],
+ "risks": [
+  "Higher DB connection count raises orders-db load",
+  "Does not address retry amplification if present"
+ ],
+ "rollback": "Re-apply the previous configuration version (config@1188) if orders-db saturates",
+ "verification": {
+  "service": "checkout-service",
+  "max_error_rate": 0.01,
+  "max_db_conn_util": 0.85,
+  "max_p95_latency_ms": 1000,
+  "required_status": "healthy"
+ }
+}
