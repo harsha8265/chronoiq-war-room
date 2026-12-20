@@ -176,6 +176,9 @@ with tab_ev:
     if not ev:
         st.caption("Evidence has not been searched in this thread.")
     else:
+        if any("rrf-only" in e.get("methods", []) for e in ev.get("evidence", [])):
+            st.info("Reranker unavailable for this search (e.g. provider quota); evidence is ordered by dense + sparse "
+                    "rank fusion instead.")
         st.markdown(f"**Evidence answer (cutoff {ev.get('observation_cutoff')}):** {ev.get('answer')}")
         badge = {"Strongly supported": "🟢", "Partially supported": "🟡", "Contradicted": "🔴", "Insufficient evidence": "⚪"}
         for h in ev.get("hypotheses", []):
