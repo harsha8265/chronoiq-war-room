@@ -20,7 +20,7 @@ There is one project, **ChronoIQ War Room**. The Incident Commander is its inter
 ## Steps only you can do
 1. **Deadline: Dec 27**, as stated by you on 2026-12-23 for the current cohort. The handout PDF shows different dates (Aug 30 / Sep 16, 2026).
 2. **Git actions: done on 2026-12-23.** `feature/chronoiq-war-room` was pushed and fast-forward merged into `main`, and
-   the repository description was updated. The repository was **not** renamed: it is still `chronoiq-incident-commander`.
+   the repository description was updated. The repository was renamed from `chronoiq-incident-commander` to **`chronoiq-war-room`** (https://github.com/harsha8265/chronoiq-war-room); GitHub redirects the old URL.
 3. **Optional: run the manual baseline** using `docs/week3/manual_baseline/protocol.md`, with a stopwatch, if you want a
    measured comparison. Until then, the documents claim no time saving.
 4. **Rehearse and record the video** using `demo_script.md`:

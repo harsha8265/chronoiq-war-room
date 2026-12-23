@@ -4,7 +4,7 @@
 
 The Gen Academy, Week 3: Build Your AI Agent · bring-your-own use case · Track 2 (LangChain + LangGraph)
 
-**Links:** GitHub https://github.com/harsha8265/chronoiq-incident-commander · Week 2 foundation https://github.com/harsha8265/chronoiq
+**Links:** GitHub https://github.com/harsha8265/chronoiq-war-room · Week 2 foundation https://github.com/harsha8265/chronoiq
 
 > All infrastructure, simulation and remediation in this project run in a **local synthetic digital twin**. No real systems are accessed.
 
@@ -101,9 +101,9 @@ for comparison (section 16).
 
 ## 7. Architecture and technology
 
-![Investigate](https://raw.githubusercontent.com/harsha8265/chronoiq-incident-commander/main/docs/week3/images/wr_investigate.png)
+![Investigate](https://raw.githubusercontent.com/harsha8265/chronoiq-war-room/main/docs/week3/images/wr_investigate.png)
 
-![Decide and act](https://raw.githubusercontent.com/harsha8265/chronoiq-incident-commander/main/docs/week3/images/wr_decide.png)
+![Decide and act](https://raw.githubusercontent.com/harsha8265/chronoiq-war-room/main/docs/week3/images/wr_decide.png)
 
 More detail is in `docs/week3/architecture.md`.
 

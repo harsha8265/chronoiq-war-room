@@ -160,7 +160,7 @@
 - **To do:** rehearse, record, check that the length is ≤ 5:00, and upload.
 
 **25. Deliverable: code on GitHub, link in the form** (page 9)
-- **Repository:** `harsha8265/chronoiq-incident-commander`, pushed and merged into `main` on 2026-12-23.
+- **Repository:** `harsha8265/chronoiq-war-room`, pushed and merged into `main` on 2026-12-23.
 - **Status:** 🟡
 - **To do:** put the link in the submission form.
 
