@@ -160,9 +160,9 @@
 - **To do:** rehearse, record, check that the length is ≤ 5:00, and upload.
 
 **25. Deliverable: code on GitHub, link in the form** (page 9)
-- **Repository:** `harsha8265/chronoiq-incident-commander`, branch `feature/chronoiq-war-room` (local, not pushed yet).
-- **Status:** 👤
-- **To do:** approve the push, the merge to `main`, and the optional rename.
+- **Repository:** `harsha8265/chronoiq-incident-commander`, pushed and merged into `main` on 2026-12-23.
+- **Status:** 🟡
+- **To do:** put the link in the submission form.
 
 **26. Error handling and human-in-the-loop beyond the happy path** (page 9, "One last thing")
 - **Evidence:** benchmark R01–R03, W05, W07–W11; `test_governance_boundary.py`.

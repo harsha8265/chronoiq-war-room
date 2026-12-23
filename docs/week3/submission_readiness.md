@@ -19,11 +19,8 @@ There is one project, **ChronoIQ War Room**. The Incident Commander is its inter
 
 ## Steps only you can do
 1. **Deadline: Dec 27**, as stated by you on 2026-12-23 for the current cohort. The handout PDF shows different dates (Aug 30 / Sep 16, 2026).
-2. **Approve the Git actions:**
-   - ~~push `feature/chronoiq-war-room`~~ (approved 2026-12-23)
-   - merge it into `main`
-   - optionally rename the repository to `chronoiq-war-room` (this changes the URL; update the README links if you do)
-   - update the repository description
+2. **Git actions: done on 2026-12-23.** `feature/chronoiq-war-room` was pushed and fast-forward merged into `main`, and
+   the repository description was updated. The repository was **not** renamed: it is still `chronoiq-incident-commander`.
 3. **Optional: run the manual baseline** using `docs/week3/manual_baseline/protocol.md`, with a stopwatch, if you want a
    measured comparison. Until then, the documents claim no time saving.
 4. **Rehearse and record the video** using `demo_script.md`:
@@ -41,4 +38,4 @@ There is one project, **ChronoIQ War Room**. The Incident Commander is its inter
 - Manual baseline trial (Part B §1).
 - On-camera rehearsal timing.
 - LangSmith datasets or evaluators (the evals are local code); Nebius Token Factory (optional, not used).
-- Google Doc, video, GitHub publication of this branch, and the Academy submission.
+- The Google Doc, the video and the Academy submission. (The code is on GitHub `main`.)
