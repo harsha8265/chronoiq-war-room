@@ -24,3 +24,5 @@ scripts/demo_slides.py
 data/evaluation/agent_run_log.txt
 data/evaluation/war_room_run_log.txt
 docs/week3/evidence/.live_demo_thread.json
+scripts/record_war_room_demo.py
+scripts/war_room_slides.py
