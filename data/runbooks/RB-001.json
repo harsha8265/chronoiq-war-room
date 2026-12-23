@@ -47,5 +47,21 @@
   "max_db_conn_util": 0.85,
   "max_p95_latency_ms": 1000,
   "required_status": "healthy"
- }
+ },
+ "keywords": [
+  "pool",
+  "connection",
+  "connections",
+  "saturation",
+  "exhaustion",
+  "exhausted",
+  "database",
+  "db",
+  "orders-db",
+  "timeout",
+  "timeouts",
+  "checkout",
+  "err_db_042",
+  "max_size"
+ ]
 }

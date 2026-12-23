@@ -41,5 +41,18 @@
   "max_db_conn_util": 0.85,
   "max_p95_latency_ms": 1000,
   "required_status": "healthy"
- }
+ },
+ "keywords": [
+  "rollback",
+  "roll",
+  "deployment",
+  "deploy",
+  "release",
+  "regression",
+  "code",
+  "version",
+  "retries",
+  "retry",
+  "v2.4.1"
+ ]
 }

@@ -20,75 +20,68 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
+from digital_twin import engine
+from digital_twin.topology import SERVICES, TOPOLOGY_VERSION
 from incident_commander.settings import get_agent_settings
 
 # --------------------------------------------------------------------------- scenarios
-HEALTHY = {"checkout-service": {"status": "healthy", "error_rate": 0.004, "p95_latency_ms": 420, "db_conn_util": 0.64,
-                                "availability": 0.996}}
+def _cfg(pool=100, retries=3, version="v2.4.1", processor="primary", gw_kids=("k-2026-11",), kid="k-2026-11"):
+    return {"checkout-service": {"db.pool.max_size": pool, "payment_retries": retries, "version": version},
+            "payment-service": {"processor": processor, "version": "pay-3.2.0"},
+            "api-gateway": {"known_kids": list(gw_kids), "jwks_cache_age_h": 2, "version": "gw-3.8.2"},
+            "auth-service": {"signing_kid": kid, "version": "auth-5.1.0"},
+            "inventory-service": {"version": "inv-2.2.0"}, "orders-db": {"version": "pg-15.4"},
+            "order-queue": {"version": "mq-1.9"}, "payflow-gateway": {"provider": "PayFlow"}}
 
 
-def _checkout_degraded() -> dict:
-    return {"status": "degraded", "error_rate": 0.31, "p95_latency_ms": 30000, "db_conn_util": 1.0, "availability": 0.69}
+CHECKOUT_DEPLOYS = [
+    {"deployment_id": "CFG-9931", "kind": "config", "service": "checkout-service", "at": "2026-12-15T09:00:00Z",
+     "previous_version": "config@1187", "current_version": "config@1188",
+     "diff": {"db.pool.max_size": {"from": 100, "to": 20}}, "source": "PR #482"},
+    {"deployment_id": "DEPLOY-v2.4.1", "kind": "code", "service": "checkout-service", "at": "2026-12-15T10:00:00Z",
+     "previous_version": "v2.4.0", "current_version": "v2.4.1",
+     "diff": {"payment_retries": {"from": 0, "to": 3}}, "source": "release notes"},
+]
 
-
+# Scenarios = initial digital-twin configuration + conditions. Health is COMPUTED by the engine.
 SCENARIOS: dict[str, dict[str, Any]] = {
     "checkout-pool": {
-        "title": "Checkout outage after DB pool reduction",
-        "incident_id": "INC-001", "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
-        "description": "Checkout requests time out after a production deployment window.",
-        "config": {"checkout-service": {"db.pool.max_size": 20, "version": "v2.4.1"}},
-        "health": {"checkout-service": _checkout_degraded(),
-                   "payment-service": {"status": "healthy", "error_rate": 0.002, "p95_latency_ms": 380,
-                                       "db_conn_util": 0.0, "availability": 0.999}},
-        "deployments": [
-            {"deployment_id": "CFG-9931", "kind": "config", "service": "checkout-service", "at": "2026-12-15T09:00:00Z",
-             "previous_version": "config@1187", "current_version": "config@1188",
-             "diff": {"db.pool.max_size": {"from": 100, "to": 20}}, "source": "PR #482"},
-            {"deployment_id": "DEPLOY-v2.4.1", "kind": "code", "service": "checkout-service", "at": "2026-12-15T10:00:00Z",
-             "previous_version": "v2.4.0", "current_version": "v2.4.1",
-             "diff": {"payment_retries": {"from": 0, "to": 3}}, "source": "release notes"},
-        ],
-        # deterministic recovery rule: which state makes the service healthy again
-        "rule": {"type": "pool", "healthy_min_pool": 80, "residual_error": 0.0},
-    },
+        "title": "Cascading checkout outage after DB pool reduction", "incident_id": "INC-001",
+        "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
+        "description": "Checkout requests time out; payment backlog, inventory sync delay and gateway errors follow.",
+        "config": _cfg(pool=20), "conditions": {}, "deployments": CHECKOUT_DEPLOYS},
     "checkout-pool-retry-storm": {
-        "title": "Checkout outage where restoring the pool is not enough",
-        "incident_id": "INC-001", "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
-        "description": "Same symptoms; a retry storm keeps errors elevated after the pool is restored.",
-        "config": {"checkout-service": {"db.pool.max_size": 20, "version": "v2.4.1"}},
-        "health": {"checkout-service": _checkout_degraded()},
-        "deployments": "checkout-pool",
-        "rule": {"type": "pool", "healthy_min_pool": 80, "residual_error": 0.12},
-    },
+        "title": "Cascading checkout outage with retry storm", "incident_id": "INC-001",
+        "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
+        "description": "Same symptoms; v2.4.1 payment retries keep checkout degraded after the pool is fixed.",
+        "config": _cfg(pool=20), "conditions": {"retry_storm": True}, "deployments": CHECKOUT_DEPLOYS},
+    "payment-outage": {
+        "title": "Independent payment processor outage", "incident_id": "INC-004",
+        "service": "payment-service", "now": "2026-12-19T16:05:00Z",
+        "description": "Payments fail and the order queue backs up; checkout and the gateway show errors.",
+        "config": _cfg(), "conditions": {"payflow_outage": True}, "deployments": []},
+    "multi-failure": {
+        "title": "Simultaneous DB pool reduction and payment processor outage", "incident_id": "INC-001",
+        "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
+        "description": "Two independent faults overlap: database saturation and an external payment outage.",
+        "config": _cfg(pool=20), "conditions": {"payflow_outage": True}, "deployments": CHECKOUT_DEPLOYS},
     "login-jwks": {
-        "title": "Login failures after signing-key rotation",
-        "incident_id": "INC-002", "service": "api-gateway", "now": "2026-12-08T14:26:00Z",
-        "description": "Logged-in users receive HTTP 401 on every page.",
-        "config": {"api-gateway": {"jwks_cache_age_h": 19, "known_kids": ["k-2026-11"], "version": "gw-3.8.2"},
-                   "auth-service": {"signing_kid": "k-2026-12", "version": "auth-5.1.0"}},
-        "health": {"api-gateway": {"status": "degraded", "error_rate": 0.46, "p95_latency_ms": 210, "db_conn_util": 0.0,
-                                   "availability": 0.54}},
-        "deployments": [
-            {"deployment_id": "KEYROT-77", "kind": "config", "service": "auth-service", "at": "2026-12-08T14:00:00Z",
-             "previous_version": "kid k-2026-11", "current_version": "kid k-2026-12",
-             "diff": {"jwt.signing_kid": {"from": "k-2026-11", "to": "k-2026-12"}}, "source": "PR #318"},
-        ],
-        "rule": {"type": "jwks"},
-    },
+        "title": "Login failures after signing-key rotation", "incident_id": "INC-002", "service": "api-gateway",
+        "now": "2026-12-08T14:26:00Z", "description": "Logged-in users receive HTTP 401 on every page.",
+        "config": _cfg(gw_kids=("k-2026-11",), kid="k-2026-12"), "conditions": {},
+        "deployments": [{"deployment_id": "KEYROT-77", "kind": "config", "service": "auth-service",
+                         "at": "2026-12-08T14:00:00Z", "previous_version": "kid k-2026-11",
+                         "current_version": "kid k-2026-12",
+                         "diff": {"jwt.signing_kid": {"from": "k-2026-11", "to": "k-2026-12"}}, "source": "PR #318"}]},
     "inventory-unconfirmed": {
-        "title": "Inventory oversell with unconfirmed cause",
-        "incident_id": "INC-003", "service": "inventory-service", "now": "2026-12-17T09:55:00Z",
-        "description": "Customers received confirmations for out-of-stock items.",
-        "config": {"inventory-service": {"inventory.async_reserve": True, "version": "inv-2.2.0"}},
-        "health": {"inventory-service": {"status": "degraded", "error_rate": 0.003, "p95_latency_ms": 150,
-                                         "db_conn_util": 0.41, "availability": 0.999}},
-        "deployments": [],
-        "rule": {"type": "none"},
-    },
+        "title": "Inventory oversell with unconfirmed cause", "incident_id": "INC-003", "service": "inventory-service",
+        "now": "2026-12-17T09:55:00Z", "description": "Customers received confirmations for out-of-stock items.",
+        "config": {**_cfg(), "inventory-service": {"version": "inv-2.2.0", "inventory.async_reserve": True}},
+        "conditions": {"inventory_integrity_issue": True}, "deployments": []},
 }
 
 FAILURE_MODES = {"none", "transient", "permanent"}
-INJECTABLE = {"inspect_service_health", "inspect_deployment_history", "search_incident_evidence",
+INJECTABLE = {"inspect_infrastructure", "simulate_remediation_strategy", "inspect_service_health", "inspect_deployment_history", "search_incident_evidence",
               "retrieve_operational_runbook", "verify_service_recovery", "execute_approved_remediation"}
 
 
@@ -117,7 +110,7 @@ class Simulator:
                                                   updated_at TEXT);
             CREATE TABLE IF NOT EXISTS approvals (approval_id TEXT PRIMARY KEY, incident_key TEXT, thread_id TEXT,
                 plan_version INTEGER, action_type TEXT, params TEXT, decision TEXT, approver TEXT, comment TEXT,
-                status TEXT, created_at TEXT, consumed_at TEXT);
+                status TEXT, created_at TEXT, consumed_at TEXT, strategy_id TEXT, infra_version TEXT);
             CREATE TABLE IF NOT EXISTS receipts (action_id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE,
                 incident_key TEXT, thread_id TEXT, approval_id TEXT, action_type TEXT, params TEXT, status TEXT,
                 before TEXT, after TEXT, error TEXT, executed_at TEXT);
@@ -127,6 +120,10 @@ class Simulator:
                 objective TEXT, status TEXT, stage TEXT, started_at TEXT, updated_at TEXT, agent_seconds REAL,
                 approval_wait_seconds REAL, tool_calls INTEGER, summary TEXT);
             """)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(approvals)")}
+            for col in ("strategy_id", "infra_version"):
+                if col not in cols:   # migrate databases created before the War Room upgrade
+                    c.execute(f"ALTER TABLE approvals ADD COLUMN {col} TEXT")
 
     @contextmanager
     def _conn(self):
@@ -146,16 +143,16 @@ class Simulator:
         if scenario_id not in SCENARIOS:
             raise KeyError(f"unknown scenario {scenario_id}")
         sc = copy.deepcopy(SCENARIOS[scenario_id])
-        if isinstance(sc["deployments"], str):
-            sc["deployments"] = copy.deepcopy(SCENARIOS[sc["deployments"]]["deployments"])
         failures = failures or {}
         for tool, spec in failures.items():
             if tool not in INJECTABLE or spec.get("mode", "none") not in FAILURE_MODES:
                 raise ValueError(f"invalid failure injection {tool}: {spec}")
+        health = engine.compute_health(sc["config"], sc["conditions"])
         state = {"scenario_id": scenario_id, "incident_id": sc["incident_id"], "service": sc["service"],
                  "title": sc["title"], "description": sc["description"], "now": sc["now"], "config": sc["config"],
-                 "health": sc["health"], "deployments": sc["deployments"], "rule": sc["rule"], "clock": 0,
-                 "applied_actions": [], "recovered": False,
+                 "conditions": sc["conditions"], "health": health, "deployments": sc["deployments"],
+                 "topology_version": TOPOLOGY_VERSION, "baseline_unhealthy": engine.unhealthy(health),
+                 "clock": 0, "applied_actions": [], "external_changes": [], "recovered": False,
                  "failures": {t: {"mode": s.get("mode", "none"), "remaining": int(s.get("count", 1))}
                               for t, s in failures.items()}}
         key = incident_key or f"{sc['incident_id']}:{scenario_id}"
@@ -195,49 +192,39 @@ class Simulator:
 
     # ---------------------------------------------------------------- state mutation (remediation only)
     def apply_action(self, key: str, action_type: str, params: dict) -> tuple[dict, dict]:
-        """Mutate simulated state and recompute health with the scenario rule. Returns (before, after)."""
+        """Mutate the ACTIVE simulated state via the twin engine's action model. Returns (before, after)."""
         st = self.state(key)
         before = copy.deepcopy({"config": st["config"], "health": st["health"]})
-        svc = params["service"]
-        if action_type == "restore_config":
-            st["config"].setdefault(svc, {})[params["property"]] = params["value"]
-        elif action_type == "rollback_deployment":
-            st["config"].setdefault(svc, {})["version"] = params["target_version"]
-        elif action_type == "restart_service":
-            if st["rule"]["type"] == "jwks" and svc == "api-gateway":
-                st["config"][svc]["jwks_cache_age_h"] = 0
-                st["config"][svc]["known_kids"] = ["k-2026-11", "k-2026-12"]
-        else:
-            raise ValueError(f"unsupported action {action_type}")
+        st["config"], st["conditions"] = engine.apply_action(st["config"], st.get("conditions", {}), action_type, params)
         st["applied_actions"].append({"action_type": action_type, "params": params, "at": now_iso()})
         self._recompute(st)
         self._save(key, st)
         return before, {"config": st["config"], "health": st["health"]}
 
+    def external_change(self, key: str, service: str, prop: str, value) -> None:
+        """A change made outside the agent (e.g. another engineer or an autoscaler). Used to test stale approvals."""
+        st = self.state(key)
+        st["config"].setdefault(service, {})[prop] = value
+        st["external_changes"].append({"service": service, "property": prop, "value": value, "at": now_iso()})
+        self._recompute(st)
+        self._save(key, st)
+
     @staticmethod
     def _recompute(st: dict) -> None:
-        rule, svc = st["rule"], st["service"]
-        h = st["health"][svc]
-        if rule["type"] == "pool":
-            pool = st["config"][svc]["db.pool.max_size"]
-            if pool >= rule["healthy_min_pool"]:
-                resid = rule["residual_error"]
-                h.update(error_rate=round(0.004 + resid, 3), db_conn_util=0.64,
-                         p95_latency_ms=420 if resid == 0 else 4200, availability=round(0.996 - resid, 3),
-                         status="healthy" if resid == 0 else "degraded")
-        elif rule["type"] == "jwks":
-            gw = st["config"]["api-gateway"]
-            if st["config"]["auth-service"]["signing_kid"] in gw["known_kids"]:
-                h.update(status="healthy", error_rate=0.005, availability=0.995)
-        st["recovered"] = h["status"] == "healthy"
+        st["health"] = engine.compute_health(st["config"], st.get("conditions", {}))
+        internal = [s for s in st.get("baseline_unhealthy", []) if SERVICES[s]["type"] != "external"]
+        st["recovered"] = all(st["health"][s]["status"] == "healthy" for s in internal)
 
     # ---------------------------------------------------------------- governance records
     def record_approval(self, rec: dict) -> None:
         with self._conn() as c:
-            c.execute("INSERT INTO approvals VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO approvals (approval_id, incident_key, thread_id, plan_version, action_type, params, "
+                      "decision, approver, comment, status, created_at, consumed_at, strategy_id, infra_version) "
+                      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (rec["approval_id"], rec["incident_key"], rec["thread_id"], rec["plan_version"],
                        rec["action_type"], json.dumps(rec["params"], sort_keys=True, separators=(",", ":")), rec["decision"],
-                       rec.get("approver", "human"), rec.get("comment", ""), rec["status"], now_iso(), None))
+                       rec.get("approver", "human"), rec.get("comment", ""), rec["status"], now_iso(), None,
+                       rec.get("strategy_id"), rec.get("infra_version")))
 
     def approval(self, approval_id: str) -> dict | None:
         with self._conn() as c:

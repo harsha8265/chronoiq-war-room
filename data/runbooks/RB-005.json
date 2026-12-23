@@ -1,0 +1,54 @@
+{
+ "runbook_id": "RB-005",
+ "title": "Restart an unhealthy service",
+ "category": "service_restart",
+ "applies_to": [
+  "checkout-service",
+  "payment-service",
+  "inventory-service",
+  "orders-db"
+ ],
+ "symptoms": [
+  "service unresponsive or erroring",
+  "stuck threads or connection leaks"
+ ],
+ "preconditions": [
+  "The service is unhealthy",
+  "A restart is acceptable for the service's dependents"
+ ],
+ "action_type": "restart_service",
+ "allowed_parameters": {
+  "service": [
+   "checkout-service",
+   "payment-service",
+   "inventory-service",
+   "orders-db"
+  ]
+ },
+ "procedure": [
+  "Restart the service instances one by one"
+ ],
+ "expected_effects": [
+  "Clears transient in-process state"
+ ],
+ "risks": [
+  "Service is unavailable while restarting",
+  "Does not fix configuration or dependency problems",
+  "Restarting orders-db disrupts every dependent service"
+ ],
+ "rollback": "None required",
+ "keywords": [
+  "restart",
+  "unresponsive",
+  "stuck",
+  "leak",
+  "timeout",
+  "checkout",
+  "database"
+ ],
+ "verification": {
+  "service": "checkout-service",
+  "max_error_rate": 0.01,
+  "required_status": "healthy"
+ }
+}

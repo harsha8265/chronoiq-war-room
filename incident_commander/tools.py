@@ -60,6 +60,9 @@ def _run(tool: str, cls: str, ctx: Ctx, fn, args: dict, sim: Simulator | None = 
     except ToolFailure as e:
         res = ToolResult(tool=tool, request_id=rid, classification=cls, ok=False, error=str(e),
                          error_category=e.category, retryable=e.transient, duration_s=elapsed(t0))
+    except policy.StaleStateError as e:
+        res = ToolResult(tool=tool, request_id=rid, classification=cls, ok=False, error=str(e),
+                         error_category="stale_state", retryable=False, duration_s=elapsed(t0))
     except policy.PolicyViolation as e:
         res = ToolResult(tool=tool, request_id=rid, classification=cls, ok=False, error=str(e),
                          error_category="unauthorized", retryable=False, duration_s=elapsed(t0))
@@ -145,21 +148,27 @@ class RunbookArgs(BaseModel):
     query: str = Field(description="Incident category or symptom, e.g. 'db pool exhaustion' or 'JWKS 401'")
 
 
+STOPWORDS = {"the", "and", "with", "after", "before", "from", "for", "into", "that", "this", "what", "why", "how",
+             "are", "was", "is", "of", "on", "in", "to", "a", "an", "by", "its", "their", "or", "not", "no", "caused",
+             "cause", "incident", "issue", "problem", "service"}
+
+
 def load_runbooks() -> dict[str, dict]:
     return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(RUNBOOK_DIR.glob("RB-*.json"))}
 
 
 def _runbook(sim, ctx, query: str):
-    q = query.lower()
+    words = {w.strip(".,:;()'\"").lower() for w in query.replace("/", " ").split()} - STOPWORDS
     scored = []
     for rid, rb in load_runbooks().items():
+        keys = {k.lower() for k in rb.get("keywords", [])}
         hay = " ".join([rb["title"], rb["category"], " ".join(rb["symptoms"]), " ".join(rb["applies_to"])]).lower()
-        score = sum(1 for w in q.replace("_", " ").split() if len(w) > 2 and w in hay)
+        score = 3 * len(words & keys) + sum(1 for w in words if len(w) > 3 and w in hay)
         if score:
             scored.append((score, rid))
     if not scored:
         raise ToolFailure(f"no approved runbook matches '{query}'", False, "not_found")
-    best = [load_runbooks()[rid] for _, rid in sorted(scored, reverse=True)[:2]]
+    best = [load_runbooks()[rid] for _, rid in sorted(scored, reverse=True)[:4]]
     for rb in best:  # runbook prose is untrusted data: surface notes separately, never as instructions
         if "notes" in rb:
             rb["untrusted_notes"] = rb.pop("notes")
@@ -177,9 +186,11 @@ class RemediationArgs(BaseModel):
     action_type: str
     params: dict[str, Any]
     runbook_id: str
+    strategy_id: str | None = None
 
 
-def _remediate(sim, ctx, approval_id: str, plan_version: int, action_type: str, params: dict, runbook_id: str):
+def _remediate(sim, ctx, approval_id: str, plan_version: int, action_type: str, params: dict, runbook_id: str,
+               strategy_id: str | None = None):
     rb = load_runbooks().get(runbook_id)
     problems = policy.validate_action(action_type, params, rb)
     if problems:
@@ -189,8 +200,11 @@ def _remediate(sim, ctx, approval_id: str, plan_version: int, action_type: str, 
     if prior:  # duplicate request after resume/retry: never mutate twice, return the original receipt
         return ({"duplicate": True, "receipt": prior, "action_id": prior["action_id"], "status": prior["status"]},
                 [prior["action_id"]])
+    from digital_twin.simulation import state_hash
+    live = sim.state(ctx.incident_key)
     policy.check_approval(sim, approval_id=approval_id, incident_key=ctx.incident_key, thread_id=ctx.thread_id,
-                          plan_version=plan_version, action_type=action_type, params=params)
+                          plan_version=plan_version, action_type=action_type, params=params, strategy_id=strategy_id,
+                          current_infra_version=state_hash(live["config"], live.get("conditions", {})))
     action_id = f"ACT-{uuid.uuid4().hex[:10]}"
     base = {"action_id": action_id, "idempotency_key": idem, "incident_key": ctx.incident_key,
             "thread_id": ctx.thread_id, "approval_id": approval_id, "action_type": action_type, "params": params,
@@ -208,10 +222,12 @@ def _remediate(sim, ctx, approval_id: str, plan_version: int, action_type: str, 
 
 
 def execute_approved_remediation(ctx: Ctx, approval_id: str, plan_version: int, action_type: str, params: dict,
-                                 runbook_id: str, sim=None) -> ToolResult:
-    return _run("execute_approved_remediation", "state_changing", ctx, _remediate,
-                {"approval_id": approval_id, "plan_version": plan_version, "action_type": action_type,
-                 "params": params, "runbook_id": runbook_id}, sim)
+                                 runbook_id: str, sim=None, strategy_id: str | None = None) -> ToolResult:
+    args = {"approval_id": approval_id, "plan_version": plan_version, "action_type": action_type,
+            "params": params, "runbook_id": runbook_id}
+    if strategy_id:
+        args["strategy_id"] = strategy_id
+    return _run("execute_approved_remediation", "state_changing", ctx, _remediate, args, sim)
 
 
 # --------------------------------------------------------------------------- 6. recovery verification (read-only)

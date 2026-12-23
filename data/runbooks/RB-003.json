@@ -32,5 +32,16 @@
   "service": "api-gateway",
   "max_error_rate": 0.01,
   "required_status": "healthy"
- }
+ },
+ "keywords": [
+  "jwks",
+  "401",
+  "token",
+  "signature",
+  "kid",
+  "rotation",
+  "login",
+  "auth_sig_invalid",
+  "key"
+ ]
 }

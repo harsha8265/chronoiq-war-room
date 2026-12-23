@@ -203,12 +203,18 @@ def _called_ok(s: IncidentState, tool: str) -> bool:
     return any(h["tool"] == tool and h["ok"] for h in s.get("tool_history", []))
 
 
+def _leading_hypothesis(s: IncidentState) -> str:
+    ev = s.get("evidence") or {}
+    return next((h["statement"] for h in ev.get("hypotheses", [])
+                 if h["status"] in ("Strongly supported", "Partially supported")), "")
+
+
 def _fallback_decision(s: IncidentState) -> CommanderDecision:
     """Deterministic policy used when the model is unavailable or returns an invalid decision."""
     order = [("inspect_service_health", {"service": s["service"]}),
              ("search_incident_evidence", {"question": f"What is causing the {s['title'].lower()}?"}),
              ("inspect_deployment_history", {"service": s["service"]}),
-             ("retrieve_operational_runbook", {"query": s["title"]})]
+             ("retrieve_operational_runbook", {"query": _leading_hypothesis(s) or s["title"]})]
     for tool, args in order:
         if not _called_ok(s, tool) and tool not in s.get("failed_tools", []):
             return CommanderDecision(action="call_tool", tool=tool, tool_args=args,
