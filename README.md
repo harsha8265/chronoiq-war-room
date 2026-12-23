@@ -72,6 +72,8 @@ The full results, with denominators and limitations, are in [docs/week3/evaluati
 ## Setup (Windows PowerShell)
 
 ```powershell
+git clone https://github.com/harsha8265/chronoiq-war-room.git
+cd chronoiq-war-room
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
