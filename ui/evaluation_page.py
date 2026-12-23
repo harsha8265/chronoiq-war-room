@@ -7,10 +7,10 @@ import streamlit as st
 
 from config import EVAL_DIR
 
-st.markdown("## 📊 Agent evaluation")
-path = EVAL_DIR / "agent" / "summary.json"
+st.markdown("## 📊 War Room evaluation")
+path = EVAL_DIR / "war_room" / "summary.json"
 if not path.exists():
-    st.info("No saved agent benchmark yet. Run `python -m evaluation.agent_benchmark`.")
+    st.info("No saved agent benchmark yet. Run `python -m evaluation.war_room_benchmark`.")
     st.stop()
 summ = json.loads(path.read_text(encoding="utf-8"))
 m = summ["metrics"]

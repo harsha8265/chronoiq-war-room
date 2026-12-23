@@ -43,8 +43,8 @@ st.markdown("""
 .ciq-pill {display:inline-block; padding: 1px 8px; border-radius: 10px; font-size: .75rem; margin-right: 4px;
            border: 1px solid rgba(128,128,128,.4);}
 </style>""", unsafe_allow_html=True)
-st.markdown('<p class="ciq-title">⏱ ChronoIQ</p><p class="ciq-tag">Every event has a story. Every conclusion needs evidence. '
-            '— Temporal hybrid GraphRAG investigation engine</p>', unsafe_allow_html=True)
+st.markdown('<p class="ciq-title">🔎 Evidence Explorer</p><p class="ciq-tag">Temporal hybrid GraphRAG over historical incident '
+            'evidence (the ChronoIQ knowledge engine used by the War Room investigator agent).</p>', unsafe_allow_html=True)
 
 # ----------------------------------------------------------------------------- sidebar: input + time machine
 with st.sidebar:
