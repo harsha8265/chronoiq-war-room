@@ -1,59 +1,73 @@
-# ChronoIQ: Agentic Incident Commander
+# ChronoIQ War Room
 
-*From evidence to resolution, with humans in control.*
+**Multi-Agent Digital Twin Intelligence for Incident Response**
 
-A human-governed autonomous incident-response agent. It investigates a production incident by choosing its own tools step by step, proposes a runbook-backed fix, **pauses for human approval**, executes only the exact approved action in a **stateful sandbox simulator**, **independently verifies recovery**, and then resolves or escalates.
+*Investigate. Simulate. Decide. Execute. Verify.*
 
-> ⚠️ All operational execution is **simulated** in a local SQLite simulator. No real infrastructure is ever accessed.
+ChronoIQ War Room helps engineering and SRE teams resolve cascading software incidents. Specialised agents investigate together, and an infrastructure **digital twin** simulates competing remediation strategies in isolation, before anything is executed (**simulate before you execute**). A human selects and approves a strategy. Only that exact action is executed in the sandbox, and recovery is verified independently across every affected service.
 
-The Gen Academy, Week 3 ("Build Your AI Agent"): bring-your-own use case, Track 2 (LangChain + LangGraph).
+> ⚠️ All infrastructure, simulations and remediation use a **simplified, synthetic, rule-based digital twin** that runs locally. No real systems are accessed, and simulations are not guarantees of production behaviour.
 
-Docs: [agent framework](docs/week3/agent_framework.md) · [architecture](docs/week3/architecture.md) · [evaluation report](docs/week3/evaluation_report.md) · [project report](docs/week3/project_report.md) · [demo script](docs/week3/demo_script.md)
+The Gen Academy, Week 3 ("Build Your AI Agent"): bring-your-own use case, Track 2 (LangChain + LangGraph). It builds on the Week 2 ChronoIQ temporal GraphRAG investigator (Builder of the Week).
 
-## How it differs from Week 2
+Docs: [project report](docs/week3/project_report.md) · [agent framework](docs/week3/agent_framework.md) · [architecture](docs/week3/architecture.md) · [evaluation report](docs/week3/evaluation_report.md) · [demo script](docs/week3/demo_script.md)
 
-| Week 2 ChronoIQ (RAG) | Week 3 Incident Commander (agent) |
+## What makes it different
+
+| A typical incident assistant | ChronoIQ War Room |
 |---|---|
-| Answers "what happened, and what was known at time T?" | Decides what to investigate next, which tool to call, whether evidence suffices, and what to fix |
-| One retrieval pipeline per question | A model-driven loop over 6 typed tools, with budgets, retries and fallbacks |
-| Recommends; never acts | Executes approved sandbox remediation, then verifies the outcome independently |
-| Stateless per question | Persistent per-incident workflow state (LangGraph SQLite checkpoints) that survives restarts |
-| No write actions | A human approves, rejects or revises every state-changing action |
-
-**Provenance:** this repository started from a copy of the Week 2 project (`harsha8265/chronoiq` at commit `e9aad95`). Reused: temporal hybrid retrieval (Pinecone dense + sparse, RRF, graph ranking, rerank), the knowledge graph, ingestion, models, the Week 2 workflows and their tests. Week 2 docs are under `docs/week2/`. The Week 2 repository itself was not modified.
+| One agent proposes one fix | An Incident Commander delegates to Investigator, SRE and Impact agents **in parallel**, and consolidates their findings with deterministic conflict checks |
+| The fix is a guess | 2–4 runbook-backed strategies are **simulated on one immutable snapshot**, then ranked deterministically by recovery, disruption, speed and blast radius |
+| "Approve?" | The human sees projected outcomes, can **choose any eligible strategy**, reject, or request revisions |
+| "Action succeeded" | An independent **multi-service verification** reports resolved, partially recovered or escalated, and compares projected with actual outcomes |
+| Approvals can go stale | Each approval is bound to the infrastructure version it was simulated on; if the infrastructure changes, the plan is **re-simulated** and needs fresh approval |
 
 ## Architecture
 
-![Agent architecture](docs/week3/images/agent_architecture.png)
+**Investigate:** the commander delegates, and the agents investigate in parallel.
 
-**Tools**
+![Investigate](docs/week3/images/wr_investigate.png)
 
-| Tool | Type | What it does |
-|---|---|---|
-| `inspect_service_health` | read-only | Current simulated metrics for a service |
-| `search_incident_evidence` | read-only | Week 2 temporal hybrid GraphRAG, using the scenario's current time as the observation cutoff |
-| `inspect_deployment_history` | read-only | Deployments and config diffs before now |
-| `retrieve_operational_runbook` | read-only | Approved runbooks; runbook notes are quarantined as untrusted |
-| `execute_approved_remediation` | **state-changing** | Mutates the simulator only with a matching human approval and an idempotency key |
-| `verify_service_recovery` | read-only | Compares post-action metrics with the runbook's thresholds |
+**Decide and act:** simulate before you execute.
 
-**Model versus code.** The model decides the next tool, writes the remediation plan and writes the report narrative. Code handles authorization, argument validation, budgets, retries, idempotency, state mutation, verification thresholds and the terminal status.
+![Decide and act](docs/week3/images/wr_decide.png)
+
+The **Incident Commander engine** (the `incident_commander/` package) is the internal LangGraph orchestration layer: stateful graph, SQLite checkpoints, `interrupt()` approvals, policy, idempotency and audit. The War Room extends it in `incident_commander/war_room.py`. The original single-strategy workflow (`workflow.py`) is kept only as an internal evaluation baseline.
+
+**Six agent-facing tools**
+
+| Tool | Classification |
+|---|---|
+| `search_incident_evidence`: Week 2 temporal hybrid GraphRAG (Pinecone dense + sparse, RRF, graph, temporal cutoff) | read-only |
+| `inspect_infrastructure`: health, configuration, deployments, topology and impact analysis | read-only |
+| `retrieve_operational_runbook`: approved procedures, preconditions, risks and verification criteria | read-only |
+| `simulate_remediation_strategy`: what-if on an isolated snapshot clone | non-mutating simulation |
+| `execute_approved_remediation`: the exact approved strategy only (approval, strategy, infrastructure version and idempotency are checked in the tool) | **state-changing** |
+| `verify_service_recovery`: every affected service against thresholds | read-only |
+
+**Digital twin.**
+- **Topology:** 8 services (gateway, auth, checkout, payment, inventory, order queue, orders-db, external PayFlow) in a NetworkX graph. An edge A→B means "A depends on B", so failures propagate against the edge direction.
+- **Engine:** a deterministic rule engine iterates to a fixed point, with a cap, so the payment↔queue cycle converges.
+- **Simulation:** immutable hashed snapshots, a bounded 4-step simulation horizon, and documented metrics. The recovered ratio is the number of affected services that are healthy at the end of the horizon divided by the number affected; disruption is the count of (service, step) pairs worse than baseline.
 
 **Memory.**
-- *Knowledge:* the Pinecone corpus, in its own namespace `chronoiq-week3`.
-- *Workflow:* LangGraph checkpoints in `data/agent_state.sqlite`.
-- *Operational state, approvals, receipts and the audit trail:* `data/simulator_state.sqlite`.
+- **Knowledge:** the Pinecone corpus, namespace `chronoiq-week3`.
+- **Workflow:** LangGraph checkpoints, `data/agent_state.sqlite`.
+- **Operational and simulation state, approvals, receipts and the audit trail:** `data/simulator_state.sqlite`.
 
-Everything persists until you delete those files.
+All of it persists across restarts until you delete the files.
 
-**Human approval.** LangGraph `interrupt()` pauses the persisted thread. The Approval Center offers **Approve** (creates an approval bound to the incident, thread, plan version, action and exact parameters), **Reject** (nothing executes) or **Request revision** (invalidates the plan and produces a new version needing fresh approval).
+## Evaluation
 
-**Error handling.**
-- Transient read failures are retried up to 2 times with backoff; permanent failures are never retried, and the agent switches source or escalates.
-- If the model fails or returns an invalid decision, a deterministic fallback policy takes over.
-- Remediation is never blindly retried, because receipts reconcile the outcome.
-- Budgets of 12 tool calls and 3 planning rounds stop runs safely.
-- The app has failure-injection controls for demos.
+The full results, with denominators and limitations, are in [docs/week3/evaluation_report.md](docs/week3/evaluation_report.md). The benchmark covers live end-to-end scenarios (cascade, independent payment outage, multiple failures, misleading hypothesis, wrong strategy choice, partial recovery, rejection, stale state, a new failure during approval, comparable strategies, transient and persistent failures, restart, prompt injection), deterministic simulation and governance checks, and an internal baseline comparison against the original Incident Commander workflow.
+
+**More evidence:**
+- [Live restart and changing-environment run](docs/week3/live_evidence.md): three separate processes, with a PayFlow outage
+  injected while approval was pending. The stale plan was refused, reassessed, re-planned, and verification reported
+  partial recovery.
+- [Execution traces](docs/week3/execution_traces.md): different incidents take different agent and tool paths.
+- [Test taxonomy](docs/week3/test_taxonomy.md): which tests use mocks, which are deterministic, and which are live.
+- [Handout compliance matrix](docs/week3/handout_compliance.md).
 
 ## Setup (Windows PowerShell)
 
@@ -61,35 +75,27 @@ Everything persists until you delete those files.
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env     # set OPENROUTER_API_KEY and PINECONE_API_KEY
-python -m scripts.ingest   # indexes the synthetic corpus into the chronoiq-week3 namespace
-streamlit run app.py
+copy .env.example .env      # set OPENROUTER_API_KEY and PINECONE_API_KEY
+python -m scripts.ingest    # index the synthetic evidence corpus (namespace chronoiq-week3)
+streamlit run app.py        # War Room · Strategy Arena · Evidence Explorer · Incident History · Evaluation
 ```
-
-## Run
 
 ```powershell
-streamlit run app.py                       # Incident Commander, Knowledge Investigation, History, Evaluation
-python -m evaluation.agent_benchmark       # 17-scenario end-to-end benchmark (live models + Pinecone)
-pytest -q                                  # offline tests with mocked models
+pytest -q                                   # 118 offline tests (deterministic + mocked models)
+python -m evaluation.war_room_benchmark     # live benchmark + internal baseline comparison
+python -m scripts.live_restart_drift_demo   # live run across 3 processes: restart + infrastructure change mid-approval
 ```
 
-## Scenarios
+## Provenance
 
-| Scenario | What happens |
-|---|---|
-| `checkout-pool` | DB pool cut from 100 to 20 → restore to 100 |
-| `checkout-pool-retry-storm` | The restore works technically, but the service does not recover → escalate |
-| `login-jwks` | Stale JWKS after key rotation → restart api-gateway |
-| `inventory-unconfirmed` | Root cause not established → escalate |
-
-Failure injection: a temporary or permanent monitoring failure, evidence search being unavailable, or remediation execution failing.
+This repository started from the Week 2 project (`harsha8265/chronoiq` at commit `e9aad95`, unchanged) and was then extended in two stages: the Incident Commander engine, then the War Room. Reused from Week 2: temporal retrieval, the knowledge graph, ingestion, models, the investigation workflows (inside the evidence tool), the evidence UI and 29 tests. Week 2 docs are in `docs/week2/`.
 
 ## Known limitations
 
-- The simulator, its recovery rules and the incidents are synthetic and deterministic. The benchmark shows control flow, governance and resilience, not production reliability.
-- Live behaviour depends on the model, and each benchmark scenario is run once.
-- Approvals happen in the Streamlit session, with no identity provider or multi-approver workflow.
+- The digital twin is synthetic and rule-based (8 services, 6 scenarios). Sandbox execution uses the same rules as simulation, so their agreement does not prove real-world accuracy.
+- Each benchmark scenario is run once, so model variance isn't measured.
+- Approvals have no identity provider and no multi-approver policy.
+- The Pinecone reranker quota was exhausted during development; evidence search degrades to rank-fusion order and says so.
 
 ## License
 

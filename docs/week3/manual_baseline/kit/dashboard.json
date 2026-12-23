@@ -1,0 +1,66 @@
+{
+ "api-gateway": {
+  "status": "degraded",
+  "error_rate": 0.159,
+  "p95_latency_ms": 800,
+  "db_conn_util": 0.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ },
+ "auth-service": {
+  "status": "healthy",
+  "error_rate": 0.002,
+  "p95_latency_ms": 80.0,
+  "db_conn_util": 0.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ },
+ "checkout-service": {
+  "status": "critical",
+  "error_rate": 0.31,
+  "p95_latency_ms": 30000,
+  "db_conn_util": 1.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ },
+ "inventory-service": {
+  "status": "degraded",
+  "error_rate": 0.02,
+  "p95_latency_ms": 1500,
+  "db_conn_util": 0.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 340
+ },
+ "order-queue": {
+  "status": "degraded",
+  "error_rate": 0.0,
+  "p95_latency_ms": 1500,
+  "db_conn_util": 0.0,
+  "queue_backlog": 4300,
+  "sync_lag_s": 0.0
+ },
+ "orders-db": {
+  "status": "degraded",
+  "error_rate": 0.0,
+  "p95_latency_ms": 2100,
+  "db_conn_util": 1.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ },
+ "payflow-gateway": {
+  "status": "healthy",
+  "error_rate": 0.001,
+  "p95_latency_ms": 390.0,
+  "db_conn_util": 0.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ },
+ "payment-service": {
+  "status": "degraded",
+  "error_rate": 0.03,
+  "p95_latency_ms": 1800,
+  "db_conn_util": 0.0,
+  "queue_backlog": 0,
+  "sync_lag_s": 0.0
+ }
+}

@@ -29,7 +29,7 @@ def _cfg(pool=100, retries=3, version="v2.4.1", processor="primary", gw_kids=("k
     return {"checkout-service": {"db.pool.max_size": pool, "payment_retries": retries, "version": version},
             "payment-service": {"processor": processor, "version": "pay-3.2.0"},
             "api-gateway": {"known_kids": list(gw_kids), "jwks_cache_age_h": 2, "version": "gw-3.8.2"},
-            "auth-service": {"signing_kid": kid, "version": "auth-5.1.0"},
+            "auth-service": {"jwt.signing_kid": kid, "version": "auth-5.1.0"},
             "inventory-service": {"version": "inv-2.2.0"}, "orders-db": {"version": "pg-15.4"},
             "order-queue": {"version": "mq-1.9"}, "payflow-gateway": {"provider": "PayFlow"}}
 
@@ -80,6 +80,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "conditions": {"inventory_integrity_issue": True}, "deployments": []},
 }
 
+CONDITIONS = ("payflow_outage", "retry_storm", "inventory_integrity_issue")
 FAILURE_MODES = {"none", "transient", "permanent"}
 INJECTABLE = {"inspect_infrastructure", "simulate_remediation_strategy", "inspect_service_health", "inspect_deployment_history", "search_incident_evidence",
               "retrieve_operational_runbook", "verify_service_recovery", "execute_approved_remediation"}
@@ -206,6 +207,16 @@ class Simulator:
         st = self.state(key)
         st["config"].setdefault(service, {})[prop] = value
         st["external_changes"].append({"service": service, "property": prop, "value": value, "at": now_iso()})
+        self._recompute(st)
+        self._save(key, st)
+
+    def external_condition(self, key: str, condition: str, value: bool) -> None:
+        """A new fault that appears outside the agent's control (e.g. the payment processor goes down mid-incident)."""
+        if condition not in CONDITIONS:
+            raise ValueError(f"unknown condition {condition}")
+        st = self.state(key)
+        st.setdefault("conditions", {})[condition] = value
+        st["external_changes"].append({"condition": condition, "value": value, "at": now_iso()})
         self._recompute(st)
         self._save(key, st)
 

@@ -154,13 +154,23 @@ with tabs[1]:
     comp = s.get("comparison") or {}
     if s.get("awaiting_approval"):
         rec = comp.get("recommended")
+        for ra in s.get("reassessments") or []:
+            st.error(f"🔄 **Plan revised after an infrastructure change** (v{ra['plan_version']} → v{ra['plan_version'] + 1}; "
+                     f"`{ra['from_infra_version']}` → `{ra['to_infra_version']}`). Changes: {'; '.join(ra['changes']) or '–'}. "
+                     f"Newly unhealthy: {', '.join(ra['newly_unhealthy']) or 'none'}. Previous simulations discarded as stale; "
+                     f"strategies re-planned and re-simulated; fresh approval required.")
+        live_v = WR.WT.state_hash(live["config"], live.get("conditions", {}))
+        if live_v != s["snapshot"]["infra_version"]:
+            st.error("⚠️ **Live infrastructure has changed since these strategies were simulated.** Approving now will be "
+                     "refused at execution as stale, and the War Room will reassess, re-plan and re-simulate.")
         st.warning(f"**Awaiting your decision.** Nothing has been executed. Live infra version "
                    f"`{WR.WT.state_hash(live['config'], live.get('conditions', {}))}`; plan simulated on "
                    f"`{s['snapshot']['infra_version']}` (snapshot `{s['snapshot']['snapshot_id']}`).")
         eligible = [r["strategy_id"] for r in comp["rows"] if r["status"] == "eligible"]
         names = {x["strategy_id"]: x["name"] for x in s["strategies"]}
         choice = st.radio("Strategy to authorize", eligible, index=eligible.index(rec) if rec in eligible else 0,
-                          format_func=lambda k: f"{k} · {names[k]}" + ("  ⭐ recommended" if k == rec else ""))
+                          format_func=lambda k, rec=rec, names=names: f"{k} · {names[k]}" + ("  ⭐ recommended" if k == rec else ""),
+                          key=f"strategy_{thread}_v{s['plan_version']}")
         sel = next(x for x in s["strategies"] if x["strategy_id"] == choice)
         simr = s["simulations"][choice]
         a, b = st.columns([3, 2])
@@ -183,6 +193,16 @@ with tabs[1]:
             crit = s.get("critic") or {}
             if crit:
                 st.info(f"**Critic:** {crit['summary']}" + ("".join(f"\n- {x}" for x in crit.get("concerns", []))))
+        with st.expander("🧪 Scenario control: change the infrastructure while this approval is pending (failure injection)"):
+            st.caption("Clearly labelled test control. It changes the simulated sandbox, as if a new fault or another "
+                       "engineer's change happened during the approval wait.")
+            c1, c2 = st.columns(2)
+            if c1.button("Inject: payment processor (PayFlow) outage", width="stretch"):
+                sim.external_condition(s["incident_key"], "payflow_outage", True)
+                st.rerun()
+            if c2.button("Inject: another engineer sets checkout pool to 40", width="stretch"):
+                sim.external_change(s["incident_key"], "checkout-service", "db.pool.max_size", 40)
+                st.rerun()
         approver = st.text_input("Approver", "sre-on-call")
         comment = st.text_input("Comment (required for revision)", "")
         b1, b2, b3 = st.columns(3)
@@ -234,6 +254,16 @@ with tabs[2]:
                               yaxis=dict(tickformat=".0%", gridcolor="rgba(128,128,128,.15)"), plot_bgcolor="rgba(0,0,0,0)",
                               margin=dict(l=10, r=10, t=40, b=10), legend=dict(orientation="h", y=-0.2))
             st.plotly_chart(fig, width="stretch")
+            diff = pd.DataFrame([{"service": svc, "initial": f"{initial[svc]['status']} · {initial[svc]['error_rate']:.1%}",
+                                  "projected": f"{projected[svc]['status']} · {projected[svc]['error_rate']:.1%}",
+                                  "actual": f"{health[svc]['status']} · {health[svc]['error_rate']:.1%}",
+                                  "status matches": projected[svc]["status"] == health[svc]["status"],
+                                  "error-rate gap (actual − projected)": f"{health[svc]['error_rate'] - projected[svc]['error_rate']:+.2%}"}
+                                 for svc in affected])
+            st.dataframe(diff, hide_index=True, width="stretch")
+            st.caption("The projection and the sandbox execution use the same rule engine, so agreement here checks the "
+                       "workflow's consistency (right action, right state, nothing changed in between). It does **not** "
+                       "validate how a real production system would behave.")
             st.markdown(f"**Sandbox action receipt** `{rec['action_id']}` · strategy `{sid}` · approval `{rec.get('approval_id')}`")
             st.code(json.dumps({"config_before": rec["before"]["config"].get(s["selected_strategy"]["params"]["service"]),
                                 "config_after": rec["after"]["config"].get(s["selected_strategy"]["params"]["service"])}, indent=1),
@@ -248,7 +278,7 @@ with tabs[2]:
             if ver.get("external_outside_control"):
                 st.caption(f"Outside our control (external): {ver['external_outside_control']}")
             if ver.get("checks"):
-                st.dataframe(pd.DataFrame(ver["checks"]), hide_index=True, width="stretch")
+                st.dataframe(pd.DataFrame(ver["checks"]).astype({"value": str}) if "value" in pd.DataFrame(ver["checks"]) else pd.DataFrame(ver["checks"]), hide_index=True, width="stretch")
 
 # ----------------------------------------------------------------------------- evidence
 with tabs[3]:

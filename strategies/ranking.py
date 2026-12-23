@@ -88,7 +88,32 @@ def rank(strategies: list[dict], sims: dict[str, dict]) -> dict[str, Any]:
         if not best.projected_recovered:
             recommended = None
     return {"criteria": crit, "rows": rows, "recommended": recommended,
-            "tradeoffs": _tradeoffs(eligible, sims, crit)}
+            "tradeoffs": _tradeoffs(eligible, sims, crit), "explanations": explain(rows, sims),
+            "no_effective_reason": None if recommended or not eligible else
+            "no eligible strategy recovers any affected internal service in simulation"}
+
+
+def explain(rows: list[dict], sims: dict[str, dict]) -> dict[str, str]:
+    """One sentence per strategy, built only from the deterministic simulation output (never from a model)."""
+    out = {}
+    for r in rows:
+        sid = r["strategy_id"]
+        if r["status"] != "eligible":
+            out[sid] = f"Not ranked ({r['status']}): {r['reason']}"
+            continue
+        m = sims[sid]
+        internal_left = [x for x in m["remaining_degraded"] if SERVICES[x]["type"] != "external"]
+        parts = [f"Rank {r['rank']}: recovers {len(m['projected_recovered'])}/{len(m['affected_at_baseline'])} affected services"
+                 + (f" by step {m['recovery_steps']}" if m["recovery_steps"] else ""),
+                 f"{len(internal_left)} internal service(s) still unhealthy" + (f" ({', '.join(internal_left)})" if internal_left else ""),
+                 f"{m['disruption_service_steps']} service-step(s) of self-inflicted disruption",
+                 f"blast radius {len(m['blast_radius'])}"]
+        if m["newly_disrupted"]:
+            parts.append(f"causes secondary disruption of {', '.join(m['newly_disrupted'])}")
+        if not m["critical_restored"]:
+            parts.append("does not restore every critical service")
+        out[sid] = "; ".join(parts) + "."
+    return out
 
 
 def _tradeoffs(eligible: list[dict], sims: dict[str, dict], crit: list[str]) -> list[str]:

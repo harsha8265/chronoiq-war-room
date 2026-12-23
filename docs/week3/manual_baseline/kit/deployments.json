@@ -1,0 +1,32 @@
+[
+ {
+  "deployment_id": "CFG-9931",
+  "kind": "config",
+  "service": "checkout-service",
+  "at": "2026-12-15T09:00:00Z",
+  "previous_version": "config@1187",
+  "current_version": "config@1188",
+  "diff": {
+   "db.pool.max_size": {
+    "from": 100,
+    "to": 20
+   }
+  },
+  "source": "PR #482"
+ },
+ {
+  "deployment_id": "DEPLOY-v2.4.1",
+  "kind": "code",
+  "service": "checkout-service",
+  "at": "2026-12-15T10:00:00Z",
+  "previous_version": "v2.4.0",
+  "current_version": "v2.4.1",
+  "diff": {
+   "payment_retries": {
+    "from": 0,
+    "to": 3
+   }
+  },
+  "source": "release notes"
+ }
+]

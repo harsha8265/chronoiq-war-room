@@ -83,15 +83,46 @@ def test_ineligible_strategy_cannot_be_selected(wr):
     assert get_simulator().receipts() == []
 
 
-def test_mandatory_stale_state_resimulates_and_requires_fresh_approval(wr):
+def test_mandatory_stale_state_reassesses_revises_and_requires_fresh_approval(wr):
     s = WR.start("checkout-pool", OBJ)
     v1 = s["snapshot"]["infra_version"]
     get_simulator().external_change(s["incident_key"], "checkout-service", "db.pool.max_size", 40)   # after simulation
     s = WR.resume(s["thread_id"], "approve", "S1.1")
     assert s["awaiting_approval"] and s["snapshot"]["infra_version"] != v1 and get_simulator().receipts() == []
-    assert s["approval"]["status"] == "stale"
-    s = WR.resume(s["thread_id"], "approve", "S1.1")
+    assert s["approval"]["status"] == "stale" and s["plan_version"] == 2
+    ra = s["reassessments"][-1]
+    assert ra["from_infra_version"] == v1 and "config.checkout-service.db.pool.max_size: 20 -> 40" in ra["changes"]
+    assert s["stale_simulations"][-1]["plan_version"] == 1 and s["interrupt"]["infra_version"] == s["snapshot"]["infra_version"]
+    with pytest.raises(ValueError):                       # the stale strategy id cannot be approved any more
+        WR.resume(s["thread_id"], "approve", "S1.1")
+    s = WR.resume(s["thread_id"], "approve", "S2.1")
     assert s["status"] == "resolved" and pool(s) == 100
+
+
+class ChangingLLM(FakeLLM):
+    """Strategist proposes payment strategies only once it is told about the new outage (via the revision note)."""
+    def __call__(self, schema, role, user, usage=None, fast=False):
+        if role == "wr_strategist" and "payflow_outage" in user:
+            self.calls.append(role)
+            return schema(feasible=True, leading_hypothesis="pool reduced AND PayFlow outage",
+                          strategies=PAYMENT + CASCADE[:1])
+        return super().__call__(schema, role, user, usage, fast)
+
+
+def test_new_failure_during_approval_is_not_executed_on_stale_plan(wr, monkeypatch):
+    llm = ChangingLLM()
+    monkeypatch.setattr(WR, "structured", llm)
+    s = WR.start("checkout-pool", OBJ)
+    assert {x["action_type"] for x in s["strategies"]} == {"restore_config", "restart_service", "rollback_deployment"}
+    get_simulator().external_condition(s["incident_key"], "payflow_outage", True)   # new payment failure mid-approval
+    s = WR.resume(s["thread_id"], "approve", "S1.1")
+    assert get_simulator().receipts() == [] and s["awaiting_approval"] and pool(s) == 20
+    ra = s["reassessments"][-1]
+    assert "condition.payflow_outage: None -> True" in ra["changes"] and "payflow-gateway" in ra["newly_unhealthy"]
+    fail = next(x for x in s["strategies"] if x["action_type"] == "failover_payment_processor")
+    assert fail["eligible"] and fail["strategy_id"] in s["simulations"]          # revised and freshly simulated
+    s = WR.resume(s["thread_id"], "approve", s["comparison"]["recommended"])
+    assert s["status"] in ("partially_recovered", "escalated") and s["verification"]["remaining_unhealthy"]
 
 
 def test_mandatory_partial_recovery(wr):

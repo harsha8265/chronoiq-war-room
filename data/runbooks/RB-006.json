@@ -1,0 +1,18 @@
+{
+ "runbook_id": "RB-006",
+ "title": "Revert a signing-key rotation",
+ "category": "auth_signature_invalid",
+ "applies_to": ["auth-service", "api-gateway"],
+ "symptoms": ["HTTP 401 spike with AUTH_SIG_INVALID after a key rotation", "kid not found in cached JWKS"],
+ "preconditions": ["A recorded key rotation introduced a kid that consumers do not yet trust",
+                   "The previous kid is recorded in deployment history and has not been revoked"],
+ "action_type": "restore_config",
+ "allowed_parameters": {"service": ["auth-service"], "property": ["jwt.signing_kid"], "value": ["k-2026-11"]},
+ "procedure": ["Restore jwt.signing_kid to the previous kid from the rotation record",
+               "Re-attempt the rotation after consumers have refreshed their JWKS"],
+ "expected_effects": ["401 rate returns below 1%"],
+ "risks": ["Tokens already signed with the new kid become invalid", "Delays the planned key rotation"],
+ "rollback": "Re-apply the rotation",
+ "keywords": ["401", "jwks", "kid", "signing", "rotation", "login", "auth", "token"],
+ "verification": {"service": "api-gateway", "max_error_rate": 0.01, "required_status": "healthy"}
+}

@@ -4,7 +4,8 @@ an infrastructure digital twin and what-if strategy simulation.
 START -> observe -> commander --delegate--> delegate (Investigator | SRE | Impact in parallel) -> consolidate -> commander
                           \--plan--> plan_strategies -> simulate (isolated, parallel) -> compare -> critic -> approval
                            \--escalate--> escalate -> report                                     |
-approval --approve(strategy)--> execute --stale--> simulate (re-snapshot) ... --ok--> verify -> report
+approval --approve(strategy)--> execute --stale--> reassess -> plan_strategies -> simulate ... -> approval (fresh)
+                                         --ok--> verify -> report
          --revise--> plan_strategies     --reject--> report                  --failed--> escalate
 verify -> resolved | partially_recovered | escalated -> report -> END
 Model calls: commander, strategy planner, critic, report narrative (+ evidence analysis inside the
@@ -78,6 +79,8 @@ class WarRoomState(TypedDict, total=False):
     comparison: dict
     critic: dict
     resimulations: int
+    reassessments: list[dict]
+    stale_simulations: list[dict]
     approval: dict
     approval_requested_at: float
     approval_wait_s: float
@@ -110,6 +113,7 @@ class StrategyProposal(BaseModel):
     target_service: str
     config_property: str = ""
     config_value: float | None = None
+    config_text: str = Field(default="", description="for a non-numeric config value such as a key id")
     target_version: str = ""
     processor: str = ""
     rationale: str = ""
@@ -376,7 +380,10 @@ def _assemble(p: StrategyProposal) -> dict:
     params: dict[str, Any] = {"service": p.target_service}
     if p.action_type == "restore_config":
         v = p.config_value
-        params.update(property=p.config_property, value=int(v) if v is not None and float(v).is_integer() else v)
+        if v is None and p.config_text:
+            params.update(property=p.config_property, value=p.config_text)
+        else:
+            params.update(property=p.config_property, value=int(v) if v is not None and float(v).is_integer() else v)
     elif p.action_type == "rollback_deployment":
         params["target_version"] = p.target_version
     elif p.action_type == "failover_payment_processor":
@@ -567,7 +574,7 @@ def n_execute(s) -> dict:
     elif r.error_category == "stale_state" and s.get("resimulations", 0) < MAX_RESIMULATIONS:
         _audit(s, "stale_state", "execute", {"error": r.error})
         get_simulator().invalidate_approvals(s["thread_id"], "stale infrastructure state")
-        out.update(pending={"action": "resimulate"}, resimulations=s.get("resimulations", 0) + 1,
+        out.update(pending={"action": "reassess"}, resimulations=s.get("resimulations", 0) + 1,
                    approval={"status": "stale", "previous": apr}, status="running")
     else:
         out["receipt"] = {"status": "failed", "error": r.error, "request_id": r.request_id}
@@ -578,7 +585,67 @@ def n_execute(s) -> dict:
 
 
 def route_execute(s) -> str:
-    return {"verify": "verify", "resimulate": "simulate", "escalate": "escalate"}[s["pending"]["action"]]
+    return {"verify": "verify", "reassess": "reassess", "escalate": "escalate"}[s["pending"]["action"]]
+
+
+def _diff(old: dict, new: dict, prefix: str = "") -> list[str]:
+    out = []
+    for k in sorted(set(old) | set(new)):
+        a, b = old.get(k), new.get(k)
+        if isinstance(a, dict) and isinstance(b, dict):
+            out += _diff(a, b, f"{prefix}{k}.")
+        elif a != b:
+            out.append(f"{prefix}{k}: {a!r} -> {b!r}")
+    return out
+
+
+@timed("reassess")
+def n_reassess(s) -> dict:
+    """The approved plan is stale: the live infrastructure changed after simulation. Re-inspect, diff, re-run impact
+    analysis and re-validate every strategy against the CURRENT state, then hand the strategist a revision note.
+    Nothing executes from here: the path is reassess -> plan_strategies -> simulate -> compare -> critic -> approval."""
+    cfg, sim = get_agent_settings(), get_simulator()
+    old = s["snapshot"]
+    finding, h = _run_sre(s, cfg)
+    out: dict = {"tool_history": s["tool_history"] + h, "tool_calls": s["tool_calls"] + len(h)}
+    if not finding["ok"]:
+        return {**out, "pending": {"action": "escalate"},
+                "escalation_reason": "infrastructure changed and could not be re-inspected: " + finding["summary"][:200]}
+    live = sim.state(s["incident_key"])
+    snap = WT.snapshot_active(sim, s["incident_key"])
+    changes = (_diff(old["config"], live["config"], "config.") + _diff(old["conditions"], live.get("conditions", {}), "condition."))
+    old_bad, new_bad = set(engine.unhealthy(old["health"])), set(engine.unhealthy(snap.health))
+    imp = _run_impact(finding["infra"])
+    deps = finding["infra"].get("deployments", [])
+    now_ineligible = []
+    for x in s["strategies"]:
+        if not x["eligible"]:
+            continue
+        st = Strategy(**{k: v for k, v in x.items() if k not in ("eligible", "violations")})
+        v = ranking.validate_strategy(st, s.get("runbooks", []), deps, snap)
+        if v:
+            now_ineligible.append(f"{x['strategy_id']}: {'; '.join(v)}")
+    rec = {"from_infra_version": old["infra_version"], "to_infra_version": snap.infra_version, "changes": changes,
+           "newly_unhealthy": sorted(new_bad - old_bad), "no_longer_unhealthy": sorted(old_bad - new_bad),
+           "now_ineligible": now_ineligible, "probable_origins": imp["impact"]["probable_origins"],
+           "plan_version": s["plan_version"], "at": now_iso()}
+    _audit(s, "reassessment", "reassess", rec)
+    note = (f"The infrastructure changed after the previous strategies were simulated (version {old['infra_version']} -> "
+            f"{snap.infra_version}). Changes: {'; '.join(changes) or 'none recorded'}. Newly unhealthy: "
+            f"{', '.join(rec['newly_unhealthy']) or 'none'}. No longer unhealthy: {', '.join(rec['no_longer_unhealthy']) or 'none'}. "
+            f"Strategies no longer eligible: {'; '.join(now_ineligible) or 'none'}. Previous simulations are stale. "
+            f"Propose strategies for the CURRENT state.")
+    findings = {**s.get("findings", {}), "sre": {**finding, "at": now_iso()}, "impact": {**imp, "at": now_iso()}}
+    log_ = s.get("finding_log", []) + [{k: f[k] for k in ("agent", "ok", "summary", "at")} for f in (findings["sre"], findings["impact"])]
+    stale = s.get("stale_simulations", []) + [{"plan_version": s["plan_version"], "snapshot_id": old["snapshot_id"],
+                                                 "infra_version": old["infra_version"], "simulations": s.get("simulations", {})}]
+    return {**out, "infra": finding["infra"], "impact": imp["impact"], "findings": findings, "finding_log": log_,
+            "revision_note": note, "reassessments": s.get("reassessments", []) + [rec], "stale_simulations": stale,
+            "simulations": {}, "comparison": {}, "pending": {"action": "plan"}}
+
+
+def route_reassess(s) -> str:
+    return "plan_strategies" if s["pending"]["action"] == "plan" else "escalate"
 
 
 @timed("verify")
@@ -654,7 +721,7 @@ def build_war_room(checkpointer):
     g = StateGraph(WarRoomState)
     for name, fn in [("observe", n_observe), ("commander", n_commander), ("delegate", n_delegate),
                      ("plan_strategies", n_plan), ("simulate", n_simulate), ("compare", n_compare), ("critic", n_critic),
-                     ("approval", n_approval), ("execute", n_execute), ("verify", n_verify), ("escalate", n_escalate),
+                     ("approval", n_approval), ("execute", n_execute), ("reassess", n_reassess), ("verify", n_verify), ("escalate", n_escalate),
                      ("report", n_report)]:
         g.add_node(name, fn)
     g.add_edge(START, "observe")
@@ -666,7 +733,8 @@ def build_war_room(checkpointer):
     g.add_conditional_edges("compare", route_compare, ["critic", "escalate"])
     g.add_edge("critic", "approval")
     g.add_conditional_edges("approval", route_approval, ["execute", "report", "plan_strategies"])
-    g.add_conditional_edges("execute", route_execute, ["verify", "simulate", "escalate"])
+    g.add_conditional_edges("execute", route_execute, ["verify", "reassess", "escalate"])
+    g.add_conditional_edges("reassess", route_reassess, ["plan_strategies", "escalate"])
     g.add_edge("verify", "report")
     g.add_edge("escalate", "report")
     g.add_edge("report", END)
@@ -708,6 +776,13 @@ def resume(thread_id: str, decision: Literal["approve", "reject", "revise"], str
     snap = snapshot(thread_id)
     if not snap["awaiting_approval"]:
         raise ValueError(f"thread {thread_id} is not awaiting approval (status {snap['status']})")
+    # validate BEFORE handing the value to the graph: an invalid resume value raised inside the node would be stored
+    # as the interrupt's answer and replayed on every later resume, wedging the thread.
+    if decision not in ("approve", "reject", "revise"):
+        raise ValueError(f"unknown decision {decision!r}")
+    if decision == "approve" and strategy_id and strategy_id not in snap["interrupt"]["eligible"]:
+        raise ValueError(f"strategy {strategy_id} is not an eligible, simulated strategy for plan "
+                         f"v{snap['interrupt']['plan_version']} (eligible: {snap['interrupt']['eligible']})")
     get_graph().invoke(Command(resume={"decision": decision, "strategy_id": strategy_id, "approver": approver,
                                        "comment": comment}), _cfg(thread_id))
     return snapshot(thread_id)

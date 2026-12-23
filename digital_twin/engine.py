@@ -130,7 +130,7 @@ def _one_pass(config: dict, cond: dict, restarting: set[str], prev: dict[str, di
     gw, auth = config.get("api-gateway", {}), config.get("auth-service", {})
     if "api-gateway" in restarting:
         h["api-gateway"] = _down()
-    elif auth.get("signing_kid") and auth["signing_kid"] not in gw.get("known_kids", [auth["signing_kid"]]):
+    elif auth.get("jwt.signing_kid") and auth["jwt.signing_kid"] not in gw.get("known_kids", [auth["jwt.signing_kid"]]):
         h["api-gateway"].update(error_rate=0.46, availability=0.54, p95_latency_ms=210)
     else:
         ck = prev["checkout-service"]
@@ -161,9 +161,9 @@ def apply_action(config: dict, conditions: dict, action_type: str, params: dict)
         if svc == "checkout-service" and params["target_version"] == "v2.4.0":
             cfg[svc]["payment_retries"] = 0   # the v2.4.1 code change being rolled back
     elif action_type == "restart_service":
-        if svc == "api-gateway" and cfg.get("auth-service", {}).get("signing_kid"):
+        if svc == "api-gateway" and cfg.get("auth-service", {}).get("jwt.signing_kid"):
             kids = set(cfg[svc].get("known_kids", []))
-            cfg[svc]["known_kids"] = sorted(kids | {cfg["auth-service"]["signing_kid"]})  # JWKS refreshed on start
+            cfg[svc]["known_kids"] = sorted(kids | {cfg["auth-service"]["jwt.signing_kid"]})  # JWKS refreshed on start
     elif action_type == "failover_payment_processor":
         cfg.setdefault(svc, {})["processor"] = params["processor"]
     else:

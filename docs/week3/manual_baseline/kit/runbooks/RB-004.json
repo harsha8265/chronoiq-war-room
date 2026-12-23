@@ -1,0 +1,53 @@
+{
+ "runbook_id": "RB-004",
+ "title": "Fail over to the backup payment processor",
+ "category": "payment_processor_outage",
+ "applies_to": [
+  "payment-service"
+ ],
+ "symptoms": [
+  "payment authorisation failures",
+  "external processor unavailable",
+  "order queue backlog"
+ ],
+ "preconditions": [
+  "The external payment processor (PayFlow) is unhealthy",
+  "The backup processor is configured and healthy"
+ ],
+ "action_type": "failover_payment_processor",
+ "allowed_parameters": {
+  "service": [
+   "payment-service"
+  ],
+  "processor": [
+   "backup"
+  ]
+ },
+ "procedure": [
+  "Switch payment-service to the backup processor"
+ ],
+ "expected_effects": [
+  "payment error rate below 1%",
+  "order queue drains"
+ ],
+ "risks": [
+  "Backup processor has higher fees",
+  "Does not fix the external provider"
+ ],
+ "rollback": "Switch processor back to primary once PayFlow recovers",
+ "verification": {
+  "service": "payment-service",
+  "max_error_rate": 0.01,
+  "required_status": "healthy"
+ },
+ "keywords": [
+  "payment",
+  "payflow",
+  "processor",
+  "failover",
+  "gateway",
+  "outage",
+  "backlog",
+  "queue"
+ ]
+}

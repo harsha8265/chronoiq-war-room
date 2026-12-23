@@ -1,43 +1,75 @@
-# Architecture: ChronoIQ Agentic Incident Commander
+# ChronoIQ War Room: architecture
 
-![Agent architecture](images/agent_architecture.png)
+## Phase 1: Investigate
+
+![Investigate](images/wr_investigate.png)
+
+## Phase 2: Decide and act (simulate before you execute)
+
+![Decide and act](images/wr_decide.png)
 
 ## Components
 
 | Layer | Module | Responsibility |
 |---|---|---|
-| UI | `app.py`, `ui/*_page.py` | Streamlit multipage app: Incident Commander, Knowledge Investigation (Week 2), Incident History, Agent Evaluation |
-| Orchestration | `incident_commander/workflow.py` | LangGraph `StateGraph` with typed `IncidentState`; conditional edges; `interrupt()` approval; `SqliteSaver` checkpoints |
-| Tools | `incident_commander/tools.py` | Six typed tools (Pydantic schemas, `StructuredTool` registry) returning `ToolResult`; every call audited |
-| Policy | `incident_commander/policy.py` | Action allowlist, runbook parameter bounds, approval creation and verification, idempotency keys |
-| Simulator | `incident_commander/simulator.py` | SQLite-backed operational state, deterministic recovery rules, failure injection, approvals, receipts, audit, run history |
-| Knowledge (reused) | `retrieval/`, `workflows/investigation.py`, `ingestion/` | Week 2 temporal hybrid GraphRAG, called by `search_incident_evidence` |
-| Prompts | `agents/prompts/ic_*.md` (+ Week 2 prompts) | Commander, planner and report instructions |
-| Evaluation | `evaluation/agent_benchmark.py` | 17 scenarios with expected outcomes defined separately from the agent |
+| UI | `app.py`, `ui/war_room_page.py`, `ui/strategy_arena_page.py`, `ui/knowledge_page.py` (Evidence Explorer), `ui/history_page.py`, `ui/evaluation_page.py`, `ui/components.py` | One War Room product: topology, agent activity, approval center, recovery dashboard, strategy arena, evidence, history and evaluation |
+| Orchestration engine | `incident_commander/war_room.py` (War Room graph), `incident_commander/workflow.py` (original single-strategy graph, kept as the internal baseline) | LangGraph `StateGraph`, conditional edges, parallel agent delegation, `interrupt()` approval, `SqliteSaver` checkpoints |
+| Agents | the commander, investigator, SRE, impact, strategist, critic and recovery roles are nodes in `war_room.py`; prompts in `agents/prompts/wr_*.md` | Model calls: commander (Haiku), strategist (Sonnet), critic (Haiku), report (Sonnet), plus evidence analysis inside the investigator's tool (Sonnet). Impact, ranking and verification are deterministic |
+| Tools | `incident_commander/war_room_tools.py` (+ `tools.py`) | Six typed tools returning `ToolResult` (status, duration, error category, retryability, references), all audited |
+| Digital twin | `digital_twin/topology.py`, `engine.py`, `simulation.py` | Topology, rule engine, snapshots, what-if simulation, impact and blast radius |
+| Strategy decisions | `strategies/ranking.py` | Eligibility validation and lexicographic ranking |
+| Governance | `incident_commander/policy.py`, `simulator.py` | Allowlist and bounds, approvals bound to strategy and infrastructure version, stale-state errors, idempotency, receipts, audit trail |
+| Knowledge (Week 2) | `retrieval/`, `ingestion/`, `workflows/investigation.py` | Temporal hybrid GraphRAG with the observation cutoff set to the scenario's "now" |
 
-## Control flow
+## Infrastructure topology and propagation
 
-| Node | Type | What it does |
+- **Edges:** A→B means **A depends on B**. A failure in B can affect A, so propagation follows edges *backwards*. Structural exposure (`dependents(B)`) is not the same as actual failure: only the engine's rules degrade services.
+- **Rules** (`engine.py`), all deterministic:
+  - checkout's `db.pool.max_size` sets orders-db utilisation (64 connections of demand); at ≥95% the database is saturated;
+  - saturation slows payment (and grows the queue backlog), delays inventory sync, and times out checkout (31% errors);
+  - the gateway passes through half of checkout's error rate;
+  - a PayFlow outage fails payment unless it has failed over to the backup processor;
+  - a payment failure grows the queue backlog to critical, and adds 18% errors to checkout;
+  - a JWKS key mismatch gives the gateway 46% 401s;
+  - services being restarted or deployed are unavailable for one simulation step.
+- **Cycle:** payment ↔ order-queue. Health is recomputed until it stops changing, for at most 6 passes.
+
+## Snapshots and simulation
+
+- `take_snapshot` stores a frozen copy of the config, conditions and health, and identifies it by `infra_version`, a SHA-256 of the config and conditions.
+- `simulate(snapshot, strategy)` deep-copies the snapshot and applies the action to the copy. It then runs a 4-step horizon (restarts and deploys take effect at step 2; config changes and failovers at step 1) and returns the projected metrics, step-by-step timeline, recovered and remaining services, newly disrupted services, blast radius, recovery steps and disruption service-steps.
+- It is a pure function, so results are reproducible and order-independent (both covered by tests and the benchmark).
+- The simulation tool also checks that the live state hash is unchanged.
+
+## Governance
+
+- **Approval records** bind the incident, thread, plan version, action, canonical parameters, `strategy_id` and `infra_version`.
+- **At execution**, the tool recomputes the live `infra_version`. On a mismatch it raises `StaleStateError` and **nothing executes**. The workflow then:
+  1. invalidates the approval;
+  2. **reassesses** (`n_reassess`): re-inspects the infrastructure, diffs the old and new config and conditions, re-runs impact analysis, and re-validates every strategy against the new snapshot;
+  3. passes a revision note to the strategist, which proposes strategies for the *current* state (plan version + 1);
+  4. re-simulates and asks for a fresh approval, at most 2 times.
+- **History:** stale plans and their simulations stay in state as history (`stale_simulations`).
+- **Resume validation:** `resume()` checks a decision before it reaches the graph. An invalid strategy id would otherwise become the stored answer to the interrupt and wedge the thread.
+- **Receipts** are idempotent by key, so a repeated request returns the original receipt without changing anything.
+
+## Verification and terminal states
+
+`verify_service_recovery` checks the runbook thresholds on the primary service and the status of **every internal service that was unhealthy at the snapshot**. It also flags new secondary failures, and reports external dependencies separately as outside our control.
+
+| Outcome | Terminal status |
+|---|---|
+| All checks pass | `resolved` |
+| Some affected services recovered, others did not | `partially_recovered` |
+| Nothing recovered | `escalated` |
+
+`rejected` means no action was executed.
+
+## Memory and retention
+
+| Memory | Store | Retention |
 |---|---|---|
-| `observe` | deterministic | Initialises state and the audit trail |
-| `commander` | model + guards | Haiku chooses `call_tool`, `propose_remediation` or `escalate`. Guards: tool budget, read-only tool set, Pydantic argument validation, preconditions (evidence and runbook before planning; never force a failed tool), and a deterministic fallback policy |
-| `run_tool` | deterministic | Executes the chosen read-only tool; retries transient failures (≤2, exponential backoff); records permanent failures |
-| `plan` | model + policy | Sonnet proposes a runbook-backed action. Policy validates the allowlist and bounds, and checks that `restore_config` values equal the recorded known-good value. Invalid plans get a bounded re-plan (3 rounds), then escalation |
-| `approval` | human | `interrupt(payload)`. On resume: `approve` → `policy.grant_approval` (bound to incident, thread, plan version, action and canonical params); `reject` → terminal; `revise` → invalidate, increment the plan version, re-plan |
-| `execute` | deterministic | Takes fresh pre-metrics, then `execute_approved_remediation`, which re-checks approval, bounds and idempotency inside the tool |
-| `verify` | deterministic | `verify_service_recovery` against runbook thresholds using the mutated simulator state |
-| `escalate`, `report` | deterministic + model | Terminal status set in code; Sonnet writes only the narrative (with a deterministic fallback); receipts and verification are copied from state, never generated |
-
-## Time discipline (reused from Week 2)
-
-Each scenario has a simulated "now" (for example 10:40 for the checkout outage). `search_incident_evidence` passes it as the Week 2 observation cutoff, so the agent can never read the next-day postmortem while it is "live" in the incident. The live evidence check returned 10 items, none observed after 10:40.
-
-## Persistence and memory
-
-| Store | File | Contents | Retention |
-|---|---|---|---|
-| Workflow memory | `data/agent_state.sqlite` | LangGraph checkpoints per thread: evidence, decisions, tool history, plans, approvals, receipts, verification, report | Until the user deletes the file |
-| Operational state | `data/simulator_state.sqlite` | Simulator state per incident, approvals, receipts, audit trail, run history | Until the user resets or deletes |
-| Knowledge memory | Pinecone namespace `chronoiq-week3` | Synthetic incident corpus (59 chunks) | Re-ingested on demand |
-
-The Week 2 graphs are compiled with `checkpointer=False`. When they run inside a Week 3 tool they would otherwise inherit the parent's SQLite checkpointer, which was a live-run bug (see the implementation log).
+| Knowledge | Pinecone namespace `chronoiq-week3` | Re-ingested on demand |
+| Workflow (findings, strategies, simulations, approvals, report) | `data/agent_state.sqlite` (LangGraph checkpoints) | Until the user deletes the file |
+| Operational state, approvals, receipts, audit | `data/simulator_state.sqlite` | Until reset or deleted |
+| Simulation | Snapshots and results inside the workflow checkpoint | As workflow memory |

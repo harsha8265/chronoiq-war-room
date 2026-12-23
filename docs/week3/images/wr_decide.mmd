@@ -1,0 +1,21 @@
+flowchart TB
+  STR["♟️ Strategy planner<br/>retrieve_operational_runbook · 2–4 candidates · policy validation"] --> SNAP[("Immutable snapshot<br/>hashed infra version")]
+  SNAP --> SIM["🧪 simulate_remediation_strategy<br/>isolated clones · parallel · bounded horizon"]
+  SIM --> RANK["📊 Deterministic ranking"]
+  RANK --> CRIT["⚖️ Risk & critic agent<br/>explains; cannot change metrics"]
+  CRIT --> APR["⏸ Human selects + approves a strategy<br/>LangGraph interrupt · SQLite checkpoint"]
+  APR -- "revise" --> STR
+  APR -- "approve (any eligible strategy)" --> EXE["execute_approved_remediation<br/>approval · strategy · infra version · idempotency"]
+  EXE -- "infra changed: stale, nothing executed" --> REA["🔄 Reassess<br/>re-inspect · diff versions · impact · re-validate"]
+  REA -- "revision note" --> STR
+  EXE --> VER["✅ Recovery agent<br/>verify_service_recovery: all affected services"]
+  VER --> REP(["Report: resolved · partially recovered · escalated"])
+  APR -- "reject" --> REP2(["Report: rejected, nothing executed"])
+  classDef agent fill:#e8f1fc,stroke:#257de0,color:#191919
+  classDef sim fill:#e6f7f2,stroke:#00a888,color:#191919
+  classDef human fill:#fff3e6,stroke:#f47230,color:#191919
+  classDef write fill:#fdecef,stroke:#d6336c,color:#191919
+  class STR,CRIT,VER,REA agent
+  class SNAP,SIM,RANK sim
+  class APR human
+  class EXE write

@@ -51,3 +51,16 @@ Key requirements it set, quoted: *"Use deterministic logic for: Authorization, I
 ## 2. Follow-up instruction (verbatim)
 
 > Ignore the dates.. deadline is dec 28th.. make sure to create a new repo for the week3 and not change anything in week2 repo code..
+
+## 3. War Room master prompt (summary)
+
+The "CHRONOIQ WAR ROOM — THE GEN ACADEMY — WEEK 3 FINAL PROJECT" prompt asked me to evolve this repository into **ChronoIQ War Room — Multi-Agent Digital Twin Intelligence for Incident Response** ("Investigate. Simulate. Decide. Execute. Verify.") on a feature branch. It specified:
+- a digital twin with immutable snapshots and isolated what-if simulation;
+- 2–4 competing strategies compared in a Strategy Arena, with blast-radius analysis;
+- the commander, investigator, SRE, impact, strategy, critic and recovery roles;
+- six tools;
+- human strategy selection with stale-state checks;
+- multi-service verification with partial recovery;
+- a unified UI, a benchmark of at least 10 live scenarios plus safety scenarios, and an internal baseline comparison.
+
+Constraints it repeated: do not modify Week 2, fabricate nothing, run no real production operations, add no AI attribution in commits, and push, merge or rename only with approval.

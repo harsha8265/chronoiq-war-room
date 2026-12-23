@@ -1,0 +1,15 @@
+flowchart LR
+  U(["Operator objective"]) --> CMD{"🧭 Incident Commander<br/>model decision + guards<br/>budgets · preconditions · fallback"}
+  CMD -- "delegate (parallel)" --> INV["🔎 Investigator<br/>search_incident_evidence<br/>Week 2 temporal GraphRAG"]
+  CMD -- "delegate (parallel)" --> SRE["🛠️ SRE<br/>inspect_infrastructure"]
+  SRE --> IMP["🕸️ Impact analysis<br/>origins · dependents · blast radius"]
+  INV --> CON["Consolidate findings<br/>deterministic conflict check"]
+  IMP --> CON
+  CON -- "next round" --> CMD
+  CMD -- "plan" --> P(["→ Decide & act"])
+  CMD -- "escalate" --> E(["→ Report"])
+  TWIN[("Digital twin<br/>8 services · rule engine")] -.-> SRE
+  classDef agent fill:#e8f1fc,stroke:#257de0,color:#191919
+  classDef sim fill:#e6f7f2,stroke:#00a888,color:#191919
+  class INV,SRE,IMP,CMD,CON agent
+  class TWIN sim

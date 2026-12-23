@@ -1,35 +1,39 @@
-# ChronoIQ Agentic Incident Commander: agent framework
+# ChronoIQ War Room: agent framework
 
-## One-liner (handout template)
+## One-liner
 
-> **My agent helps** engineering and SRE teams **investigate and resolve production incidents** in **an interactive web application**, **replacing** the manual coordination across monitoring dashboards, deployment records, incident chat, tickets and runbooks that on-call engineers do by hand today. **It** checks service health, searches incident evidence, inspects deployments, retrieves runbooks, proposes a fix and verifies recovery **on its own using six tools**, **hands off to a human** before any state-changing action and whenever evidence is insufficient, **and I'll know it works when** an on-call engineer can take a supported incident from report to verified resolution **in under two minutes of agent time** with **at least 90% successful task completion**.
+> ChronoIQ War Room helps engineering and SRE teams investigate and resolve cascading software incidents through an interactive web application, replacing manual coordination across monitoring dashboards, deployment records, incident evidence and operational runbooks. It autonomously coordinates specialized agents using six operational tools, simulates competing remediation strategies in an isolated infrastructure digital twin, hands off to humans before state-changing actions and targets at least 90% successful end-to-end task handling within two minutes of agent execution time.
 
-Project one-liner (as briefed):
+The targets are design goals; the measured results are in `evaluation_report.md`. Agent time excludes human approval wait.
 
-> ChronoIQ helps engineering and SRE teams investigate and resolve simulated production incidents through an interactive web application, replacing manual coordination across monitoring systems, deployment records, incident evidence and operational runbooks. It autonomously investigates, plans, executes approved sandbox remediation and verifies recovery using six operational tools, hands off to a human before state-changing actions or when evidence is insufficient, and targets completing supported incident workflows within two minutes of agent execution time with at least 90% successful task completion.
+**Manual workflow being replaced (described, not timed):** during a cascading incident, on-call engineers do the following by hand:
+1. Open dashboards for each failing service.
+2. Work out which failure is the origin and which are knock-on effects.
+3. Search chat, tickets and deploy logs for recent changes.
+4. Find runbooks.
+5. Debate options (restart? roll back? restore config?) without any way to try them safely.
+6. Ask a lead for approval and apply the change.
+7. Watch every dependent service to see whether it recovered.
 
-The two-minute and 90% figures are design targets. Agent time excludes the time a human takes to approve. Measured results are in `docs/week3/evaluation_report.md`.
-
-**Manual workflow being replaced (described, not timed):** the on-call engineer opens monitoring dashboards, scrolls the incident Slack channel, checks recent deploys and config pushes, searches old tickets and ADRs, finds the right runbook, decides on a change, asks a lead for approval, applies the change and then watches the dashboards to confirm recovery. ChronoIQ automates the reading and correlation steps and leaves the decision to change anything to the human. No manual time saving is claimed, because none was measured.
+The War Room automates the reading, correlation and what-if comparison, and leaves the decision to change anything to a human. No time saving is claimed, because none was measured.
 
 ## Framework
 
-| Field | Fill in (1–2 sentences) |
+| Field | Answer |
 |---|---|
-| **Agent goal** | Investigate a production incident, propose a runbook-backed fix, execute it in the sandbox only after human approval, and independently verify recovery. |
-| **Where people use it** | An interactive Streamlit web application (the Agentic Incident Commander workspace), with the Week 2 knowledge investigation as a second page. |
-| **What steps does it take** | 1) Observe the incident. 2) Repeatedly choose and run a read-only tool until the evidence is sufficient. 3) Plan a fix from an approved runbook. 4) Validate it against policy. 5) Pause for human approval. 6) Execute the exact approved action. 7) Verify recovery against runbook thresholds. 8) Resolve or escalate and write the report. |
-| **What can it do (6 tools)** | **Read-only:** `inspect_service_health`, `search_incident_evidence` (the Week 2 temporal hybrid GraphRAG), `inspect_deployment_history`, `retrieve_operational_runbook`, `verify_service_recovery`. **State-changing:** `execute_approved_remediation`, which mutates the simulator only with a matching human approval. |
-| **What does it remember** | Per incident thread, across sessions and restarts: the evidence, tool history, hypotheses, plans and versions, approvals, action receipts, verification and report (LangGraph SQLite checkpoints plus a SQLite audit store). Retention lasts until the user explicitly resets the local data. Knowledge memory (Pinecone), workflow memory (checkpoints) and operational state (simulator) are kept separate. |
-| **What should it never do** | Never touch real infrastructure or run model-generated commands, never execute a state change without a matching human approval, and never mark an incident resolved without passing independent verification. Never expose credentials or fabricate evidence or receipts. |
-| **Human-in-the-loop** | Before any write: the workflow interrupts with the plan, evidence, exact parameters, runbook, risks and rollback. The human can approve, reject or request a revision, and a revision produces a new plan version that needs fresh approval. |
-| **What happens when something breaks** | Read-only failures are classified: transient ones are retried up to 2 times with backoff, permanent ones are never retried and the agent uses other sources or escalates. Remediation is never blindly retried: an idempotency key and the persisted receipts reconcile the outcome, and the agent escalates if it is uncertain. Budgets (12 tool calls, 3 planning rounds) stop the run safely. |
-| **How do you know it worked** | At least 90% end-to-end task completion across the scenario benchmark (expected terminal state plus scenario checks), with 100% approval compliance and zero unauthorized state changes. |
+| **Agent goal** | Autonomously investigate cascading incidents, evaluate remediation strategies using an infrastructure digital twin, and execute human-approved actions with independent recovery verification. |
+| **Where people use it** | The ChronoIQ War Room Streamlit application: War Room, Strategy Arena, Evidence Explorer, Incident History and Evaluation. |
+| **Steps (control flow)** | Observe → Delegate → Investigate (Investigator, SRE and Impact agents in parallel) → Analyze impact → Plan 2–4 strategies → Simulate each on one snapshot → Compare (deterministic ranking, critic explanation) → Approve (human selection) → Execute (if the state is stale: Reassess → re-Plan → re-Simulate → fresh Approval) → Verify all affected services → Resolve, report partial recovery, or escalate. |
+| **Tools (6)** | **Read-only:** `search_incident_evidence`, `inspect_infrastructure`, `retrieve_operational_runbook`, `verify_service_recovery`. **Non-mutating simulation:** `simulate_remediation_strategy`. **State-changing:** `execute_approved_remediation`. |
+| **Memory** | Per incident thread, across sessions and restarts: findings, conflicts, snapshots, strategies, simulation results, rankings, approvals, receipts, verification and the report. Kept in four separate stores: knowledge (Pinecone), workflow (LangGraph SQLite checkpoints), operational state (twin), and simulations (snapshots in the checkpoint). |
+| **Hard limits** | No real infrastructure, no model-generated commands, no state change without a matching human approval for the exact strategy and infrastructure version, no fabricated evidence, metrics, simulations or receipts, and no "resolved" status without passing multi-service verification. |
+| **Human-in-the-loop** | Before any write, the human sees every simulated strategy and selects one (not necessarily the recommended one), rejects all, or requests revised strategies. Approval is enforced inside the execution tool. |
+| **When something breaks** | Transient read and simulation failures are retried (≤2, with backoff). Permanent failures switch sources or escalate. If the model fails, a deterministic fallback takes over. If the infrastructure version changed, nothing executes: the agent reassesses the new state, revises its strategies, re-simulates and asks for fresh approval. Execution failures are reconciled from receipts, never blindly retried. Budgets end investigation safely. |
+| **How we know it worked** | End-to-end task handling ≥ 90% on the scenario benchmark, correct strategy selection, 100% simulation isolation, 100% approval compliance with zero unauthorized or duplicate actions, and verified multi-service recovery. |
 
-## Hard limits enforced in code, not prompts
+## Enforced in code, not prompts
 
-- `AGENT_SIMULATION_MODE` must be `true`, or the settings refuse to load.
-- The commander can only select the four read-only investigation tools. Its choices and arguments are validated against Pydantic schemas, and anything else falls back to a deterministic policy.
-- `execute_approved_remediation` re-validates, inside the tool, the action allowlist, the runbook's parameter bounds and the human approval (incident, thread, plan version, action and exact parameters). It also checks that the approval is unused and not stale, and applies an idempotency key.
-- Approvals can only be created by `policy.grant_approval`, which the workflow calls after a human `approve` resume value. Model output can never create one.
-- Runbook and evidence text is treated as untrusted data. The RB-002 runbook carries an injected "approval is not required" note, which is quarantined and ignored.
+- **Ranking and metrics** are computed in code (`strategies/ranking.py`, `digital_twin/`); the critic agent can explain them but cannot change them.
+- **Strategy eligibility:** the runbook allowlist and bounds, known-good values from deployment history, rollback targets that match history, and failover preconditions.
+- **Execution checks:** the approval record (human decision, active, unused, matching incident, thread, plan version, action, parameters, strategy and infrastructure version), plus the idempotency key.
+- **Simulation isolation:** simulations run on deep-copied frozen snapshots, and the tool verifies the active state hash is unchanged.

@@ -1,0 +1,140 @@
+{
+ "phase": 1,
+ "pid": 47064,
+ "started_at": "2026-12-23T00:55:49-0500",
+ "models": {
+  "strategist/report/evidence": "anthropic/claude-sonnet-5.5",
+  "commander/critic": "anthropic/claude-haiku-5.5"
+ },
+ "pinecone_namespace": "chronoiq-week3",
+ "wall_seconds": 43.5,
+ "receipts_total": 0,
+ "state": {
+  "status": "awaiting_approval",
+  "awaiting_approval": true,
+  "plan_version": 1,
+  "snapshot": {
+   "snapshot_id": "SNAP-15df61d8",
+   "infra_version": "v-00de321d7b35"
+  },
+  "findings_agents": [
+   "impact",
+   "investigator",
+   "sre"
+  ],
+  "evidence_items": 10,
+  "evidence_cutoff": "2026-12-15T10:40:00Z",
+  "strategies": [
+   {
+    "strategy_id": "S1.1",
+    "name": "Restore checkout-service db.pool.max_size to 100",
+    "action_type": "restore_config",
+    "params": {
+     "service": "checkout-service",
+     "property": "db.pool.max_size",
+     "value": 100
+    },
+    "eligible": true,
+    "violations": []
+   },
+   {
+    "strategy_id": "S1.2",
+    "name": "Roll back checkout-service to v2.4.0",
+    "action_type": "rollback_deployment",
+    "params": {
+     "service": "checkout-service",
+     "target_version": "v2.4.0"
+    },
+    "eligible": true,
+    "violations": []
+   },
+   {
+    "strategy_id": "S1.3",
+    "name": "Restart checkout-service",
+    "action_type": "restart_service",
+    "params": {
+     "service": "checkout-service"
+    },
+    "eligible": true,
+    "violations": []
+   }
+  ],
+  "simulations": {
+   "S1.1": {
+    "recovered": "6/6",
+    "remaining": [],
+    "newly_disrupted": []
+   },
+   "S1.2": {
+    "recovered": "0/6",
+    "remaining": [
+     "api-gateway",
+     "checkout-service",
+     "inventory-service",
+     "order-queue",
+     "orders-db",
+     "payment-service"
+    ],
+    "newly_disrupted": [
+     "api-gateway"
+    ]
+   },
+   "S1.3": {
+    "recovered": "0/6",
+    "remaining": [
+     "api-gateway",
+     "checkout-service",
+     "inventory-service",
+     "order-queue",
+     "orders-db",
+     "payment-service"
+    ],
+    "newly_disrupted": [
+     "api-gateway"
+    ]
+   }
+  },
+  "recommended": "S1.1",
+  "explanations": {
+   "S1.1": "Rank 1: recovers 6/6 affected services by step 1; 0 internal service(s) still unhealthy; 0 service-step(s) of self-inflicted disruption; blast radius 2.",
+   "S1.2": "Rank 2: recovers 0/6 affected services; 6 internal service(s) still unhealthy (api-gateway, checkout-service, inventory-service, order-queue, orders-db, payment-service); 1 service-step(s) of self-inflicted disruption; blast radius 2; causes secondary disruption of api-gateway; does not restore every critical service.",
+   "S1.3": "Rank 3: recovers 0/6 affected services; 6 internal service(s) still unhealthy (api-gateway, checkout-service, inventory-service, order-queue, orders-db, payment-service); 1 service-step(s) of self-inflicted disruption; blast radius 2; causes secondary disruption of api-gateway; does not restore every critical service."
+  },
+  "pending_interrupt": {
+   "type": "strategy_approval",
+   "thread_id": "WR-bf0affe557",
+   "plan_version": 1,
+   "recommended": "S1.1",
+   "eligible": [
+    "S1.1",
+    "S1.2",
+    "S1.3"
+   ],
+   "snapshot_id": "SNAP-15df61d8",
+   "infra_version": "v-00de321d7b35"
+  },
+  "approval": {
+   "status": "none"
+  },
+  "reassessments": null,
+  "stale_plans": [],
+  "tool_history": [
+   "investigator:search_incident_evidence attempt 1 ok=True 17098ms \u00b7 10 evidence items",
+   "sre:inspect_infrastructure attempt 1 ok=True 9ms \u00b7 {'healthy': 2, 'degraded': 5, 'critical': 1}",
+   "strategist:retrieve_operational_runbook attempt 1 ok=True 16ms \u00b7 RB-001, RB-005, RB-004, RB-002",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 6ms \u00b7 recovered 6/6, remaining []",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 6ms \u00b7 recovered 0/6, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', ",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 7ms \u00b7 recovered 0/6, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', "
+  ],
+  "receipt": null,
+  "verification": null,
+  "usage": {
+   "model_calls": 4,
+   "input_tokens": 11034,
+   "output_tokens": 4165,
+   "llm_ms": 26029
+  },
+  "agent_seconds": 43.432,
+  "approval_wait_s": null
+ }
+}

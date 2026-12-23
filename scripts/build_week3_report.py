@@ -6,6 +6,8 @@ W3 = ROOT / "docs" / "week3"
 AGENT_PROMPTS = [("shared_rules", "Shared rules (system prompt prefix for every agent)"),
                  ("ic_commander", "Incident Commander"), ("ic_planner", "Remediation Planner"),
                  ("ic_report", "Incident Report Writer"),
+                 ("wr_commander", "War Room Commander"), ("wr_strategist", "War Room Strategist"),
+                 ("wr_critic", "War Room Risk Critic"), ("wr_report", "War Room Report Writer"),
                  ("investigator", "Evidence analysis inside search_incident_evidence (reused Week 2 single-call investigator)")]
 
 

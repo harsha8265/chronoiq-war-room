@@ -1,0 +1,217 @@
+{
+ "phase": 3,
+ "pid": 53884,
+ "started_at": "2026-12-23T00:57:08-0500",
+ "models": {
+  "strategist/report/evidence": "anthropic/claude-sonnet-5.5",
+  "commander/critic": "anthropic/claude-haiku-5.5"
+ },
+ "pinecone_namespace": "chronoiq-week3",
+ "reconstructed_from_sqlite": {
+  "thread_id": "WR-bf0affe557",
+  "evidence": true,
+  "findings": true,
+  "snapshot": true,
+  "simulations": true,
+  "strategies": true,
+  "tool_history": true,
+  "pending_approval": true,
+  "receipts_so_far": 0
+ },
+ "operator_approved": "S2.1",
+ "wall_seconds": 12.1,
+ "receipts_total": 1,
+ "state": {
+  "status": "partially_recovered",
+  "awaiting_approval": false,
+  "plan_version": 2,
+  "snapshot": {
+   "snapshot_id": "SNAP-9ce6451b",
+   "infra_version": "v-616e452f86a0"
+  },
+  "findings_agents": [
+   "impact",
+   "investigator",
+   "sre"
+  ],
+  "evidence_items": 10,
+  "evidence_cutoff": "2026-12-15T10:40:00Z",
+  "strategies": [
+   {
+    "strategy_id": "S2.1",
+    "name": "Restore checkout-service DB pool size to 100",
+    "action_type": "restore_config",
+    "params": {
+     "service": "checkout-service",
+     "property": "db.pool.max_size",
+     "value": 100
+    },
+    "eligible": true,
+    "violations": []
+   },
+   {
+    "strategy_id": "S2.2",
+    "name": "Fail over payment-service to the backup processor",
+    "action_type": "failover_payment_processor",
+    "params": {
+     "service": "payment-service",
+     "processor": "backup"
+    },
+    "eligible": true,
+    "violations": []
+   },
+   {
+    "strategy_id": "S2.3",
+    "name": "Roll back checkout-service code to v2.4.0",
+    "action_type": "rollback_deployment",
+    "params": {
+     "service": "checkout-service",
+     "target_version": "v2.4.0"
+    },
+    "eligible": true,
+    "violations": []
+   }
+  ],
+  "simulations": {
+   "S2.1": {
+    "recovered": "2/7",
+    "remaining": [
+     "api-gateway",
+     "checkout-service",
+     "order-queue",
+     "payflow-gateway",
+     "payment-service"
+    ],
+    "newly_disrupted": []
+   },
+   "S2.2": {
+    "recovered": "0/7",
+    "remaining": [
+     "api-gateway",
+     "checkout-service",
+     "inventory-service",
+     "order-queue",
+     "orders-db",
+     "payflow-gateway",
+     "payment-service"
+    ],
+    "newly_disrupted": []
+   },
+   "S2.3": {
+    "recovered": "0/7",
+    "remaining": [
+     "api-gateway",
+     "checkout-service",
+     "inventory-service",
+     "order-queue",
+     "orders-db",
+     "payflow-gateway",
+     "payment-service"
+    ],
+    "newly_disrupted": []
+   }
+  },
+  "recommended": "S2.1",
+  "explanations": {
+   "S2.1": "Rank 1: recovers 2/7 affected services; 4 internal service(s) still unhealthy (api-gateway, checkout-service, order-queue, payment-service); 0 service-step(s) of self-inflicted disruption; blast radius 2; does not restore every critical service.",
+   "S2.2": "Rank 3: recovers 0/7 affected services; 6 internal service(s) still unhealthy (api-gateway, checkout-service, inventory-service, order-queue, orders-db, payment-service); 0 service-step(s) of self-inflicted disruption; blast radius 4; does not restore every critical service.",
+   "S2.3": "Rank 2: recovers 0/7 affected services; 6 internal service(s) still unhealthy (api-gateway, checkout-service, inventory-service, order-queue, orders-db, payment-service); 0 service-step(s) of self-inflicted disruption; blast radius 2; does not restore every critical service."
+  },
+  "pending_interrupt": null,
+  "approval": {
+   "status": "approved",
+   "approval_id": "APR-eafcec0e0a",
+   "approver": "sre-on-call",
+   "strategy_id": "S2.1",
+   "plan_version": 2,
+   "infra_version": "v-616e452f86a0",
+   "overrode_recommendation": false,
+   "comment": "approve revised plan"
+  },
+  "reassessments": [
+   {
+    "from_infra_version": "v-00de321d7b35",
+    "to_infra_version": "v-616e452f86a0",
+    "changes": [
+     "condition.payflow_outage: None -> True"
+    ],
+    "newly_unhealthy": [
+     "payflow-gateway"
+    ],
+    "no_longer_unhealthy": [],
+    "now_ineligible": [],
+    "probable_origins": [
+     "orders-db",
+     "payflow-gateway"
+    ],
+    "plan_version": 1,
+    "at": "2026-12-23T05:56:36.423771Z"
+   }
+  ],
+  "stale_plans": [
+   {
+    "plan_version": 1,
+    "snapshot_id": "SNAP-15df61d8",
+    "infra_version": "v-00de321d7b35"
+   }
+  ],
+  "tool_history": [
+   "investigator:search_incident_evidence attempt 1 ok=True 17098ms \u00b7 10 evidence items",
+   "sre:inspect_infrastructure attempt 1 ok=True 9ms \u00b7 {'healthy': 2, 'degraded': 5, 'critical': 1}",
+   "strategist:retrieve_operational_runbook attempt 1 ok=True 16ms \u00b7 RB-001, RB-005, RB-004, RB-002",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 6ms \u00b7 recovered 6/6, remaining []",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 6ms \u00b7 recovered 0/6, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', ",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 7ms \u00b7 recovered 0/6, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', ",
+   "commander:execute_approved_remediation attempt 1 ok=False 5ms \u00b7 stale_state: infrastructure changed since approval (approved v-00de321d7b35, now v-616e452f86a0): re-simulate ",
+   "sre:inspect_infrastructure attempt 1 ok=True 6ms \u00b7 {'healthy': 1, 'degraded': 2, 'critical': 5}",
+   "strategist:retrieve_operational_runbook attempt 1 ok=True 14ms \u00b7 RB-001, RB-005, RB-004, RB-002",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 5ms \u00b7 recovered 2/7, remaining ['api-gateway', 'checkout-service', 'order-queue', 'payflow-gateway', 'payment-servic",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 6ms \u00b7 recovered 0/7, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', ",
+   "strategist:simulate_remediation_strategy attempt 1 ok=True 7ms \u00b7 recovered 0/7, remaining ['api-gateway', 'checkout-service', 'inventory-service', 'order-queue', 'orders-db', ",
+   "commander:execute_approved_remediation attempt 1 ok=True 18ms \u00b7 executed ACT-6ecd958d9a",
+   "recovery:verify_service_recovery attempt 1 ok=True 9ms \u00b7 partial: recovered ['inventory-service', 'orders-db'], remaining ['api-gateway', 'checkout-service', 'order-qu"
+  ],
+  "receipt": {
+   "action_id": "ACT-6ecd958d9a",
+   "status": "executed",
+   "duplicate": false,
+   "request_id": "REQ-684e6976",
+   "approval_id": "APR-eafcec0e0a",
+   "strategy_id": "S2.1"
+  },
+  "verification": {
+   "outcome": "partial",
+   "recovered_services": [
+    "inventory-service",
+    "orders-db"
+   ],
+   "remaining_unhealthy": [
+    "api-gateway",
+    "checkout-service",
+    "order-queue",
+    "payment-service"
+   ],
+   "remaining_anomalies": [
+    "checkout-service error_rate=0.184 (needs <= 0.01)",
+    "checkout-service p95_latency_ms=2500 (needs <= 1000)",
+    "checkout-service status=degraded (needs == healthy)",
+    "api-gateway status=degraded (needs == healthy)",
+    "order-queue status=critical (needs == healthy)",
+    "payment-service status=critical (needs == healthy)"
+   ],
+   "external_outside_control": [
+    "payflow-gateway"
+   ],
+   "projection_agreement": true,
+   "secondary_failures": []
+  },
+  "usage": {
+   "model_calls": 7,
+   "input_tokens": 23399,
+   "output_tokens": 10734,
+   "llm_ms": 66430
+  },
+  "agent_seconds": 84.341,
+  "approval_wait_s": 5.942
+ }
+}
