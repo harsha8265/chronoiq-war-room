@@ -152,9 +152,18 @@ def _audit(s, kind: str, node: str, detail: dict) -> None:
 
 
 def _usage(s, u: Usage) -> dict:
-    prev = s.get("usage") or {"model_calls": 0, "input_tokens": 0, "output_tokens": 0, "llm_ms": 0}
+    """Accumulate model telemetry across nodes: totals, per provider:model breakdown and every call (incl. errors)."""
+    prev = s.get("usage") or {}
     add = u.summary
-    return {k: prev.get(k, 0) + add.get(k, 0) for k in ("model_calls", "input_tokens", "output_tokens", "llm_ms")}
+    out = {k: prev.get(k, 0) + add.get(k, 0) for k in ("model_calls", "input_tokens", "output_tokens", "llm_ms", "failed_calls")}
+    by = {k: dict(v) for k, v in (prev.get("by_model") or {}).items()}
+    for k, v in add["by_model"].items():
+        b = by.setdefault(k, {f: 0 for f in v})
+        for f, x in v.items():
+            b[f] = b.get(f, 0) + x
+    out["by_model"] = by
+    out["calls"] = (prev.get("calls") or []) + u.calls
+    return out
 
 
 def timed(name: str):

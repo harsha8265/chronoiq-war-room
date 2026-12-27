@@ -144,8 +144,9 @@
   local code.
 
 **22. "May use" Nebius Token Factory for at least one model call** (page 8)
-- **Status:** ⬜, optional ("may use").
-- **Gap:** not used. All model calls go through OpenRouter.
+- **Status:** 🟡, optional ("may use").
+- **Capability:** a provider-agnostic model layer (`agents/providers.py`) with a Nebius Token Factory adapter. It uses the OpenAI-compatible endpoint `https://api.tokenfactory.nebius.com/v1/` and `json_schema` structured output, both checked against the current Nebius docs. It is enabled only when `NEBIUS_API_KEY` is set. Tests: `tests/test_llm_providers.py`. Live check: `scripts/nebius_check.py`.
+- **Gap:** **no Nebius call has run yet**, because the API key has not been issued. All live inference so far is through OpenRouter.
 
 **23. Deliverable: Google Doc explaining the build** (page 9)
 - **Required content:** overview, datasets, vibe-coding prompts, iterations, learnings.
@@ -179,7 +180,7 @@
 **29. Submit before the deadline, through the form** (page 1)
 - **Status:** 👤
 - **Discrepancy:** the handout says **Sunday, August 30, 2026** for Builder of the Week and **September 16, 2026** for
-  certification. The submitter confirmed the current cohort deadline as **December 27** (2026-12-23); the PDF shows different dates.
+  certification. The submitter confirmed the current cohort deadline as **Tuesday, December 29** (updated 2026-12-27; previously Dec 27); the PDF shows different dates.
 
 ## Part B: our additional competition requirements (not Academy requirements)
 

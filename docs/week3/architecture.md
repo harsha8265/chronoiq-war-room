@@ -65,6 +65,26 @@
 
 `rejected` means no action was executed.
 
+## Model providers
+
+`agents/providers.py` maps each agent role to an ordered route of `provider:model` targets.
+- **Overrides:** set `LLM_ROUTE_<ROLE>`.
+- **Bounded fallback:** at most 3 targets, tried only on errors (API failure, timeout, unparseable structured output).
+- **Same schemas everywhere:** the Pydantic schemas and `json_schema` structured output are identical on every provider.
+- **Telemetry:** every attempt is stored in the incident's `usage`: provider, model, attempt number, latency, tokens,
+  and any error or skip reason, with a per-model breakdown.
+
+| Role | Default route |
+|---|---|
+| Commander | `openrouter:anthropic/claude-haiku-5.5` |
+| Strategist, report | `openrouter:anthropic/claude-sonnet-5.5` → `openrouter:anthropic/claude-haiku-5.5` |
+| Risk & critic (independent) | [`nebius:$NEBIUS_CRITIC_MODEL` →] `openrouter:google/gemini-4-hydrogen` |
+
+**Nebius Token Factory** uses an OpenAI-compatible endpoint, `https://api.tokenfactory.nebius.com/v1/`.
+- It is optional and never needed at startup.
+- A route entry naming Nebius is **skipped, and recorded as skipped**, unless `NEBIUS_API_KEY` is set.
+- No Nebius result is ever simulated.
+
 ## Memory and retention
 
 | Memory | Store | Retention |

@@ -192,7 +192,14 @@ with tabs[1]:
             st.markdown("**Verification criteria:** `" + json.dumps(sel.get("verification")) + "`")
             crit = s.get("critic") or {}
             if crit:
-                st.info(f"**Critic:** {crit['summary']}" + ("".join(f"\n- {x}" for x in crit.get("concerns", []))))
+                served = [c for c in (s.get("usage") or {}).get("calls", []) if c["node"] == "wr_critic"]
+                ok = next((c for c in reversed(served) if c["ok"]), None)
+                who = (f" ({ok['provider']} · {ok['model']})" if ok else
+                       " (no model succeeded: deterministic fallback text)" if served else "")
+                st.info(f"**Independent critic{who}:** {crit['summary']}" + ("".join(f"\n- {x}" for x in crit.get("concerns", []))))
+                skipped = [c for c in served if not c["ok"]]
+                if skipped:
+                    st.caption("Critic route: " + " · ".join(f"{c['provider']}:{c['model']} → {c['error'][:60]}" for c in skipped))
         with st.expander("🧪 Scenario control: change the infrastructure while this approval is pending (failure injection)"):
             st.caption("Clearly labelled test control. It changes the simulated sandbox, as if a new fault or another "
                        "engineer's change happened during the approval wait.")

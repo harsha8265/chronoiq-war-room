@@ -13,8 +13,10 @@ These cover the real logic, with no stand-ins.
 | `tests/test_strategy_comparison.py` | 11 | The obvious fix that does not work, comparable recovery decided by secondary objectives, differences in disruption, secondary failures, the case where no fix is effective, explanations built from simulation output |
 | `tests/test_governance_boundary.py` | 10 | The real `execute_approved_remediation` boundary for seven cases: forged approval, approval reused across incidents, changed parameters, a different strategy, a stale snapshot, a rejected plan, a duplicate after restart. Plus evidence that tries to override authorisation. Two of these drive the graph with the mocked models from group 2 |
 
-## 2. Workflow tests with mocked models and mocked evidence search: 34 tests
-`tests/test_war_room_workflow.py` (15, the War Room graph) and `tests/test_incident_commander.py` (19, the internal single-strategy engine).
+## 2. Workflow tests with mocked models and mocked evidence search: 45 tests
+`tests/test_war_room_workflow.py` (15, the War Room graph), `tests/test_incident_commander.py` (19, the internal single-strategy engine)
+and `tests/test_llm_providers.py` (11: per-role routing, Nebius disabled without credentials and never called, bounded
+fallback, parse-failure fallback, telemetry and strict route validation, all with fake provider clients).
 
 - **Real:** the LangGraph graph, the SQLite checkpointer, `interrupt` and resume, policy, simulator and twin.
 - **Mocked:** model outputs (scripted strategies, or a failing commander that forces the deterministic fallback) and the
@@ -28,7 +30,7 @@ These cover the real logic, with no stand-ins.
 These cover the temporal retrieval, ingestion, citation and investigation layers, with mocked network calls.
 `test_graph_fusion.py` includes the Week 3 regression test for the fallback when the reranker fails.
 
-**Total:** 118 pytest tests (`.venv/Scripts/python -m pytest -q`).
+**Total:** 129 pytest tests (`.venv/Scripts/python -m pytest -q`).
 
 ## 4. Live end-to-end agent evaluations (real OpenRouter + real Pinecone + sandbox twin)
 | Evidence | Where | Notes |

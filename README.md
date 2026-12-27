@@ -83,7 +83,7 @@ streamlit run app.py        # War Room · Strategy Arena · Evidence Explorer ·
 ```
 
 ```powershell
-pytest -q                                   # 118 offline tests (deterministic + mocked models)
+pytest -q                                   # 129 offline tests (deterministic + mocked models)
 python -m evaluation.war_room_benchmark     # live benchmark + internal baseline comparison
 python -m scripts.live_restart_drift_demo   # live run across 3 processes: restart + infrastructure change mid-approval
 ```

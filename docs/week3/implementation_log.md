@@ -42,3 +42,8 @@
 27. **A UI bug found by AppTest.** The format function of the strategy radio captured a variable (`rec`) that later code on the page reassigned. The radio is now also keyed by plan version, so a revised plan never keeps a stale selection.
 28. **Live proof across real processes.** `scripts/live_restart_drift_demo.py` runs three OS processes: investigate and pause; then rebuild from SQLite, inject a PayFlow outage and approve the old plan (refused as stale, reassessed, re-planned); then approve the revised plan (partial recovery). The first attempt crashed in my own summary code, after phase 1; it was fixed and re-run in full. This is disclosed in `live_evidence.md`.
 29. **No manual baseline claimed.** I built a manual kit with the same inputs and a timed protocol, but a trial needs a human responder, so it is marked not performed.
+30. **Provider-agnostic model layer (2026-12-27).** Each agent role now has a route of `provider:model` targets (at most 3), with recorded fallback.
+    - **Telemetry:** every call stores provider, model, latency, tokens and errors.
+    - **Independent critic:** moved to a different model family, OpenRouter `google/gemini-4-hydrogen`, picked from OpenRouter's live model list (filtered to models that support structured outputs). A live War Room run resolved with it, and the critic call was recorded.
+    - **Nebius adapter:** written against the current Token Factory docs (OpenAI-compatible base URL, `json_schema` output). It is off until a key is set.
+    - **Not done yet:** no Nebius call has run, because the key is pending. `scripts/nebius_check.py` refuses to run without it.

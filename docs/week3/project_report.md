@@ -83,7 +83,7 @@ for comparison (section 16).
 - **New in Week 3:**
   - the digital twin (`digital_twin/`) and strategy ranking (`strategies/`);
   - the War Room graph, the six tools and the governance layer;
-  - the unified UI, the benchmark, and tests (118 in total).
+  - the unified UI, the benchmark, and tests (129 in total).
 
 ## 6. Agent framework
 
@@ -112,7 +112,11 @@ More detail is in `docs/week3/architecture.md`.
 - LangGraph 1.3: `StateGraph`, conditional edges, `interrupt` / `Command`, `SqliteSaver`
 - LangChain: `StructuredTool`, LCEL structured output
 - Pydantic
-- OpenRouter: `claude-haiku-5.5` for the commander and critic; `claude-sonnet-5.5` for the strategist, report and evidence analysis
+- **Provider-agnostic model layer** (`agents/providers.py`, `agents/llm.py`): each agent role has its own route of `provider:model` targets, with a bounded fallback of at most 3. Every call is recorded: provider, model, latency, tokens and errors. All providers use the same Pydantic schemas.
+  - Commander: OpenRouter `claude-haiku-5.5`.
+  - Strategist, report and evidence analysis: OpenRouter `claude-sonnet-5.5`.
+  - Independent critic: OpenRouter `google/gemini-4-hydrogen`, a different model family from the strategist (since 2026-12-27; the Dec 23 benchmark and the demo video used `claude-haiku-5.5` for the critic).
+  - **Nebius Token Factory:** the adapter is ready but **not yet used**. It is enabled only once `NEBIUS_API_KEY` and `NEBIUS_CRITIC_MODEL` are set; the critic then tries Nebius first and falls back to OpenRouter.
 - Pinecone: dense + sparse with integrated embeddings
 - NetworkX
 - SQLite
@@ -331,6 +335,7 @@ Commits are authored by the owner, and the prompts used are in Appendix B.
 - No approver identity provider.
 - The Pinecone reranker quota was exhausted, so search uses the rank-fusion fallback.
 - LangSmith is used for tracing only; the evals are local code.
+- **No Nebius inference has run yet** (no API key). The adapter, routing and `scripts/nebius_check.py` are ready, but no cross-provider results exist.
 
 **Future work:**
 - Real monitoring and deployment connectors behind the same tool contracts.
@@ -338,6 +343,7 @@ Commits are authored by the owner, and the prompts used are in Appendix B.
 - Repeated runs to measure variance.
 - Hold-out scenarios written by others.
 - A timed manual baseline with several responders.
+- Once the Nebius key arrives: run the Risk & Critic agent on Nebius and run the cross-provider critic evaluation (`python -m scripts.nebius_check`).
 
 ## 20. Local setup
 
