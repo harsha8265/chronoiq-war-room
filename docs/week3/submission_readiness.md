@@ -5,7 +5,7 @@ There is one project, **ChronoIQ War Room**. The Incident Commander is its inter
 ## Ready in the repository
 - **Code:**
   - War Room graph, digital twin, ranking, governance and UI.
-  - 142 pytest tests (see `test_taxonomy.md`).
+  - 149 pytest tests (see `test_taxonomy.md`).
   - Live benchmark: `evaluation_report.md`.
   - Live restart and changing-environment evidence: `live_evidence.md`.
 - **Documentation:** `project_report.md` (the source for the Google Doc), `agent_framework.md`, `architecture.md`,

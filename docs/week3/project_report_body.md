@@ -83,7 +83,7 @@ for comparison (section 16).
 - **New in Week 3:**
   - the digital twin (`digital_twin/`) and strategy ranking (`strategies/`);
   - the War Room graph, the six tools and the governance layer;
-  - the unified UI, the benchmark, and tests (142 in total).
+  - the unified UI, the benchmark, and tests (149 in total).
 
 ## 6. Agent framework
 
@@ -453,7 +453,45 @@ Code drafted and changed code and documentation:
 
 Commits are authored by the owner, and the prompts used are in Appendix B.
 
-## 20. Limitations and future work
+## 20. Extending to other outages (for SRE teams)
+
+The **workflow** does not depend on the type of outage:
+- investigation;
+- verified diagnosis;
+- simulation of competing strategies;
+- human approval;
+- guarded execution;
+- multi-service verification;
+- audit and persistence across restarts.
+
+The **failure behaviour of the digital twin** is hand-written for the scenarios in this repository. Extending to a new
+class of outage therefore means adding data, and in some cases code.
+
+**Plug-in today (data or configuration only):**
+
+| Extension point | Where | What you add |
+|---|---|---|
+| Service topology | `digital_twin/topology.py` (`SERVICES`, `DEPENDENCIES`) | Services (type, critical flag, base metrics) and who depends on whom. Impact analysis, blast radius and probable-origin detection use this graph automatically |
+| Runbooks | `data/runbooks/RB-*.json` | One file per procedure: action type, allowed parameters and bounds, preconditions, risks and verification thresholds. Strategies can only use what runbooks allow, and code enforces the bounds |
+| Incident evidence | `data/raw/*.jsonl`, then `python -m scripts.ingest` | Postmortems, alerts, chat and deploy records, each with an event time and an observed time. Temporal retrieval and claim verification work on them unchanged |
+| Models per agent | `.env` `LLM_ROUTE_<ROLE>` | Any OpenAI-compatible provider per role, with bounded fallback |
+| Ranking priorities | `.env` `WAR_ROOM_RANKING` | For example, rank least disruption above fastest recovery |
+
+**Code work per new failure class:**
+1. **Twin rules** (`digital_twin/engine.py`): how a failure propagates, for example pool size → DB saturation → checkout
+   errors. A new class (memory leak, DNS, certificate expiry, noisy neighbour) needs a rule. The next step is to make
+   these rules declarative, for example "if metric X on A crosses Y, then B degrades by Z" in YAML, or to fit them from
+   past incident telemetry.
+2. **Action types** (`policy.ALLOWED_ACTIONS`, `engine.apply_action`, plus a runbook): for example `scale_out` or `drain_node`.
+
+**Production path:**
+- **Keep the six tool contracts and replace their implementations:**
+  - `inspect_infrastructure` → Prometheus or Datadog;
+  - `execute_approved_remediation` → Argo, Terraform or Kubernetes, still behind the same approval binding and stale-state check;
+  - `verify_service_recovery` → real SLO metrics.
+- **Remains open:** what-if simulation then needs a twin calibrated against real telemetry. That is the hardest part.
+
+## 21. Limitations and future work
 
 **Limitations:**
 - Synthetic twin with 8 services and 6 scenarios. The rules are hand-written.
@@ -474,7 +512,7 @@ Commits are authored by the owner, and the prompts used are in Appendix B.
 - A timed manual baseline with several responders.
 - Once the Nebius key arrives: run the Risk & Critic agent on Nebius and run the cross-provider critic evaluation (`python -m scripts.nebius_check`).
 
-## 21. Local setup
+## 22. Local setup
 
 See the README: create a Python 3.11 venv, `pip install -r requirements.txt`, set the keys in `.env`, then run:
 - `python -m scripts.ingest`

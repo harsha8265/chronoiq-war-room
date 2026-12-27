@@ -3,7 +3,7 @@
 There are three kinds of evidence, reported separately. A mocked test is **never** reported as measured agent
 intelligence.
 
-## 1. Deterministic tests (no models, no network): 61 tests
+## 1. Deterministic tests (no models, no network): 65 tests
 These cover the real logic, with no stand-ins.
 
 | File | Tests | What is real |
@@ -11,14 +11,14 @@ These cover the real logic, with no stand-ins.
 | `tests/test_agent_tools.py` | 17 | Simulator, policy and the contracts of the six Week 3 tools: read-only tools, structured errors, quarantine of untrusted runbook notes, unauthorized and invalid execution, duplicates, binding to thread, incident and plan version, injected failures, the audit trail |
 | `tests/test_digital_twin.py` | 16 | Topology, propagation rules, cycle convergence, snapshot isolation, order independence, ranking, stale and strategy binding, partial recovery |
 | `tests/test_strategy_comparison.py` | 12 | The obvious fix that does not work, comparable recovery decided by secondary objectives, differences in disruption, secondary failures, the case where no fix is effective, explanations built from simulation output |
-| `tests/test_claim_verification.py` (rule tests) | 6 | A valid citation is not proof; unknown citations are rejected; evidence after the cutoff makes a claim temporally unavailable; a claim is superseded after a formal correction, but the contemporaneous belief is kept before it; correction availability at historical cutoffs |
+| `tests/test_claim_verification.py` (rule tests) | 10 | A valid citation is not proof; unknown citations are rejected; evidence after the cutoff makes a claim temporally unavailable; a claim is superseded after a formal correction, but the contemporaneous belief is kept before it; correction availability at historical cutoffs; the stricter judge verdict wins; the specifics gate (numbers and negation must match); unknown materiality defaults to blocking |
 | `tests/test_governance_boundary.py` | 10 | The real `execute_approved_remediation` boundary for seven cases: forged approval, approval reused across incidents, changed parameters, a different strategy, a stale snapshot, a rejected plan, a duplicate after restart. Plus evidence that tries to override authorisation. Two of these drive the graph with the mocked models from group 2 |
 
-## 2. Workflow tests with mocked models and mocked evidence search: 51 tests
+## 2. Workflow tests with mocked models and mocked evidence search: 54 tests
 `tests/test_war_room_workflow.py` (15, the War Room graph), `tests/test_incident_commander.py` (19, the internal single-strategy engine)
 and `tests/test_llm_providers.py` (11: per-role routing, Nebius disabled without credentials and never called, bounded
 fallback, parse-failure fallback, telemetry and strict route validation, all with fake provider clients), and
-6 in `tests/test_claim_verification.py`: a faithful but incomplete answer is not verified; revision is bounded; the analyst never sees the
+9 in `tests/test_claim_verification.py`: a faithful but incomplete answer is not verified; a failed coverage judge is tolerated; strict-only gaps trigger a revision but do not block; only material contradicted claims block; revision is bounded; the analyst never sees the
 answer or the benchmark key; the diagnosis is verified before strategies; an unresolved diagnosis restricts the recommendation;
 correction-driven replanning through the graph.
 
@@ -34,7 +34,7 @@ correction-driven replanning through the graph.
 These cover the temporal retrieval, ingestion, citation and investigation layers, with mocked network calls.
 `test_graph_fusion.py` includes the Week 3 regression test for the fallback when the reranker fails.
 
-**Total:** 142 pytest tests (`.venv/Scripts/python -m pytest -q`).
+**Total:** 149 pytest tests (`.venv/Scripts/python -m pytest -q`).
 
 ## 4. Live end-to-end agent evaluations (real OpenRouter + real Pinecone + sandbox twin)
 | Evidence | Where | Notes |
