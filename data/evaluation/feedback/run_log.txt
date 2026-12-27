@@ -1,11 +1,12 @@
-llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=2125, total_tokens=14125, completion_tokens_details=CompletionTokensDetails(ac
-llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=2125, total_tokens=14125, completion_tokens_details=CompletionTokensDetails(ac
+llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=2187, total_tokens=14187, completion_tokens_details=CompletionTokensDetails(ac
+llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=2804, total_tokens=14804, completion_tokens_details=CompletionTokensDetails(ac
+llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=2981, total_tokens=14981, completion_tokens_details=CompletionTokensDetails(ac
 {
  "reliability": {
   "coverage_values": [
    0.0,
-   0.0,
-   0.25
+   0.25,
+   0.0
   ],
   "mechanism_gap_flagged": "3/3",
   "any_gap_flagged": "3/3"

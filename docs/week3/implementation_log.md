@@ -67,3 +67,4 @@
     - **Run 3:** the specifics were recalibrated to short key facts with a 60% token match. This was tuned after seeing T5, which is disclosed. The gap was still flagged 3/3, and the revised T5 answer is verified.
     - **Part C rerun:** strict gaps now only trigger a revision; only judge-found gaps can block. A genuine but immaterial contradicted claim still blocked remediation, which needs a materiality rule.
     - **Run 2 War Room:** the verifier exhausted its output limit on both models, and the diagnosis failed safely as `verification_unavailable`.
+34. **Materiality rule and run 4.** Only material contradicted claims block remediation; unknown materiality counts as material. In run 4 the War Room diagnosis after new evidence was verified and a recommendation was made. The materiality rule was not exercised live (no contradiction occurred) and is covered by 2 deterministic tests. The gap was flagged 9/9 across runs 2–4.

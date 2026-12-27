@@ -258,3 +258,19 @@ def test_gate_only_gaps_trigger_revision_but_do_not_block():
     assert v["rounds"][0]["gaps"] and not v["rounds"][0]["blocking_gaps"]           # strict gap, not blocking
     assert v["revisions"] == 1                                                        # ...but it did trigger a revision
     assert v["status"] == "verified"                                                  # and it does not restrict remediation
+
+
+def test_materiality_rule_for_contradicted_claims():
+    def run(material):
+        bad = CJ(text="the only deploy was v2.4.1", classification="inference", cited=["E03"], verdict="contradicted",
+                 supporting=[], contradicting=["E03"], material=material)
+        return DX.verify_and_revise("q", "answer", [POOL], None, Scripted([([bad], "addressed")]))
+    immaterial, material = run(False), run(True)
+    assert immaterial["revisions"] == 1                                   # still revised...
+    assert immaterial["status"] == "verified" and immaterial["advisory_contradictions"] and not immaterial["blocking_claims"]
+    assert material["status"] == "unresolved" and material["blocking_claims"]          # ...but only material ones block
+
+
+def test_unknown_materiality_defaults_to_blocking():
+    c = CJ(text="x", classification="inference", cited=["E03"], verdict="contradicted", contradicting=["E03"])
+    assert c.material is True

@@ -386,6 +386,7 @@ DeepSeek V4.1 Flash, coverage judge B Gemini 4 Hydrogen, reviser Claude Sonnet 5
 | Run 2: two judges (stricter wins) + specifics gate, specifics as quotes | 3/3 (coverage 0%, 0%, 0%) | 3/3 · 4/5 · cov 0% | 3/3 · 5/5 · cov 67% | unresolved | verification_unavailable |
 | Run 3: specifics as short key facts, 60% token match | 3/3 (coverage 0%, 0%, 25%) | 2/3 · 4/5 · cov 0% | 3/3 · 5/5 · cov 100% | verified | unresolved |
 | Run 3 + only judge-found gaps block (Part C rerun) | (as run 3) | (as run 3) | (as run 3) | (as run 3) | unresolved |
+| Run 4: + materiality rule (only material contradicted claims block) | 3/3 (coverage 0%, 25%, 0%) | 2/3 · 4/5 · cov 0% | 3/3 · 5/5 · cov 100% | verified | verified (recommendation made) |
 
 *Each cell for the original and revised T5 answers gives: expected facts conveyed · v2.4.1 rubric (5 items derived from
 the source documents) · material-fact coverage.*
@@ -397,14 +398,15 @@ the source documents) · material-fact coverage.*
   by a measurement.
 - **Completeness detection became consistent.** With a single verifier, the same original answer was rated 100% covered
   in one run and 50% in another. With two judges (stricter wins) plus a deterministic specifics gate, the v2.4.1
-  mechanism gap was flagged in **3/3** repeats in each of runs 2 and 3. Two caveats:
+  mechanism gap was flagged in **every repeat across runs 2–4 (9/9)**. Two caveats:
   - the gate had to be calibrated after seeing T5 (overfitting risk, disclosed);
   - **strict detection is now used only to trigger revisions.** Only gaps the judges themselves find can restrict
     remediation.
 - **Not solved:**
   - Retrieval at historical cutoffs: at 11:45 the 11:30 correction was not retrieved for either of two questions.
-  - The War Room blocks remediation on *any* contradicted claim, even an immaterial one. In the final live run a correct
-    but minor contradiction withheld the recommendation.
+  - A materiality rule now limits blocking to *material* contradicted claims. In run 4 the War Room diagnosis was verified
+    after the new evidence and a recommendation was made. No claim was contradicted in that run, so the materiality rule
+    itself is tested only deterministically.
   - In one run the verifier exhausted its output limit on both models; it failed safely, but that is still a gap.
   - The judge itself varies (2/3 to 3/3 on the same answer).
 - **Verdict:** the evaluator's specific point (the role of v2.4.1, and what was known before and after the correction)

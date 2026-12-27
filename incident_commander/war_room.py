@@ -435,6 +435,8 @@ def _diagnose(s, usage) -> dict:
                     "gaps": f["gaps"], "blocking_gaps": f["blocking_gaps"], "coverage": f["coverage"],
                     "judge_coverage": f["judge_coverage"], "faithfulness": f["faithfulness"],
                     "corrections": v["corrections"], "correction_explanation": v["correction_explanation"],
+                    "blocking_claims": [{k: c[k] for k in ("claim_id", "text", "reason")} for c in v["blocking_claims"]],
+                    "advisory_contradictions": [{k: c[k] for k in ("claim_id", "text", "reason")} for c in v["advisory_contradictions"]],
                     "revisions": v["revisions"], "rounds": [{k: r[k] for k in ("coverage", "faithfulness")} | {"gaps": len(r["gaps"])}
                                                            for r in v["rounds"]]}
         except Exception as e:  # recorded; remediation is then restricted, never based on an unverified diagnosis silently
@@ -586,7 +588,9 @@ def n_compare(s) -> dict:
     diag = s.get("diagnosis") or {}
     if diag and diag.get("status") != "verified" and comp["recommended"]:
         comp["restricted"] = (f"diagnosis {diag['status']}: no recommendation is made; "
-                              + ("; ".join(g["finding"][:100] for g in diag.get("blocking_gaps", [])) or diag.get("reason") or
+                              + ("; ".join([g["finding"][:100] for g in diag.get("blocking_gaps", [])]
+                                           + [f"material claim contradicted: {c['text'][:100]}" for c in diag.get("blocking_claims", [])])
+                                 or diag.get("reason") or
                                  "material facts unresolved")[:300])
         comp["withheld_recommendation"], comp["recommended"] = comp["recommended"], None
     _audit(s, "ranking", "compare", {"recommended": comp["recommended"], "criteria": comp["criteria"],

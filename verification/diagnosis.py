@@ -46,6 +46,8 @@ class ClaimJudgement(BaseModel):
     supporting: list[str] = Field(default_factory=list, description="labels whose TEXT supports the statement")
     contradicting: list[str] = Field(default_factory=list, description="labels whose TEXT contradicts it")
     reason: str = ""
+    material: bool = Field(default=True, description="would correcting this statement change the diagnosis (cause, "
+                           "origin, role of a factor, timing of what was known) or a remediation choice?")
 
 
 class CoverageJudgement(BaseModel):
@@ -146,6 +148,7 @@ def finalize_claims(judged: list[ClaimJudgement], evidence: list[dict], cutoff: 
                     "event_times": sorted({iso(idx[l].get("event_ts")) for l in cited_ok if idx[l].get("event_ts")}),
                     "observed_times": sorted({iso(idx[l].get("observed_ts")) for l in cited_ok if idx[l].get("observed_ts")}),
                     "cutoff": cutoff, "status": status, "semantic_verdict": c.verdict, "reason": reason[:300],
+                    "material": c.material,
                     "superseded_by": sorted({superseded_docs[d] for d in docs if d in superseded_docs})})
     return out
 
@@ -286,7 +289,11 @@ def verify_and_revise(question: str, answer: str, evidence: list[dict], cutoff: 
         revision_note = r.correction_explanation
         rounds.append(verify_answer(question, r.answer, evidence, cutoff, structured, usage, findings=last["findings"]))
     final = rounds[-1]
-    status = ("verified" if not final["blocking_gaps"] and not any(c["status"] == "contradicted" for c in final["claims"])
-              else "unresolved")
+    # materiality rule: only MATERIAL contradicted claims block (unknown materiality counts as material); immaterial
+    # contradictions are still revised and reported. Strategy dependencies are checked separately, deterministically.
+    blocking_claims = [c for c in final["claims"] if c["status"] == "contradicted" and c.get("material", True)]
+    status = "verified" if not final["blocking_gaps"] and not blocking_claims else "unresolved"
     return {"status": status, "final": final, "rounds": rounds, "revisions": len(rounds) - 1, "corrections": corr,
+            "blocking_claims": blocking_claims,
+            "advisory_contradictions": [c for c in final["claims"] if c["status"] == "contradicted" and not c.get("material", True)],
             "correction_explanation": revision_note}

@@ -1,0 +1,1686 @@
+{
+ "run_at": "2026-12-27 18:06 UTC",
+ "reliability": {
+  "runs": [
+   {
+    "coverage": 0.0,
+    "gaps": [
+     [
+      "mentioned_without_significance",
+      "Confirmation that the checkout service actually recovered only arrived after the 10:45 config rollback: at 10:50 the pool alert resolved and",
+      [
+       "pool utilisation 64/100",
+       "ERR_DB_042 rate back to zero"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The payment gateway suspicion raised at 10:25 was explicitly retracted at 11:30, after the rollback: the gateway was not down, and the Payme",
+      [
+       "PayFlow was not down",
+       "10:25 gateway outage claim withdrawn"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The postmortem (published the day after the incident) assigns causation: the reduced pool size was the primary trigger and v2.4.1 was a cont",
+      [
+       "100 to 20 against ADR-011",
+       "v2.4.1 retries raised hold time",
+       "saturation at 10:12, not evening peak"
+      ]
+     ],
+     [
+      "omitted",
+      "The postmortem rejects the alternatives floated during the incident \u2014 the payment gateway outage hypothesis is stated as contradicted, and t",
+      [
+       "gateway hypothesis contradicted",
+       "serializer suspicion not substantiated",
+       "hold time rise linked to retries"
+      ]
+     ]
+    ],
+    "mechanism_gap_flagged": true,
+    "judge_disagreements": 1,
+    "gate_downgrades": 4,
+    "findings": 7
+   },
+   {
+    "coverage": 0.25,
+    "gaps": [
+     [
+      "mentioned_without_significance",
+      "Recovery after the 10:45 config rollback was confirmed by monitoring at 10:50, showing pool pressure and checkout errors had returned to nor",
+      [
+       "pool utilisation 64/100",
+       "ERR_DB_042 rate 0/s"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The earlier payment-gateway outage suspicion was formally withdrawn at 11:30: PayFlow was not down, and the retries were waiting on the serv",
+      [
+       "PayFlow was not down",
+       "earlier 10:25 claim withdrawn"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The postmortem, published after the incident, concluded that the reduced database pool size was the primary trigger and that v2.4.1 was a co",
+      [
+       "ADR-011 warns against reduction",
+       "v2.4.1 contributing factor",
+       "retries increased connection hold time"
+      ]
+     ]
+    ],
+    "mechanism_gap_flagged": true,
+    "judge_disagreements": 0,
+    "gate_downgrades": 3,
+    "findings": 6
+   },
+   {
+    "coverage": 0.0,
+    "gaps": [
+     [
+      "mentioned_without_significance",
+      "Post-rollback recovery was confirmed by monitoring.",
+      [
+       "pool 64/100, ERR_DB_042 0/s",
+       "ERR_CHK_504 back to baseline"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The payment-gateway hypothesis was explicitly corrected after the rollback.",
+      [
+       "PayFlow was not down"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The postmortem, published after the rollback, concluded the primary trigger was the reduced database pool.",
+      [
+       "CFG-9931 cut pool 100\u219220",
+       "ADR-011 requires >=80 at peak",
+       "gateway hypothesis contradicted"
+      ]
+     ],
+     [
+      "mentioned_without_significance",
+      "The postmortem assessed v2.4.1 as a contributing factor rather than the primary trigger.",
+      [
+       "v2.4.1 retries increased hold time",
+       "saturation at 10:12 not evening peak",
+       "v2.4.1 was contributing factor"
+      ]
+     ]
+    ],
+    "mechanism_gap_flagged": true,
+    "judge_disagreements": 0,
+    "gate_downgrades": 6,
+    "findings": 8
+   }
+  ],
+  "coverage_values": [
+   0.0,
+   0.25,
+   0.0
+  ],
+  "mechanism_gap_flagged": "3/3",
+  "any_gap_flagged": "3/3"
+ },
+ "t5": {
+  "question": "Which information about the checkout incident only became available after the 10:45 rollback?",
+  "original_week2": {
+   "variant": "F_chronoiq_single",
+   "judge_correctness_week2": 1.0,
+   "faithfulness_week2": 1.0
+  },
+  "before": {
+   "answer": "Three things only became available after the 10:45 rollback. The first was confirmation of recovery at 10:50: the alert resolved, pool utilisation was 64/100 and checkout success was back to 99.6% [E04]. The second was carol.diaz's 11:30 withdrawal of the gateway-outage claim, with the explanation that the retries were waiting on the service's own DB connections [E09]. The third was the postmortem, which gave the impact figure (about 31% of checkout attempts failed, 10:12-10:50) and the attribution of the reduced pool as the primary trigger with v2.4.1 as a contributing factor [E01]. The pool-cap metrics and the config finding were already known before the rollback [E08][E10].\n- The alert resolved at 10:50 with pool utilisation at 64/100 and checkout success back to 99.6%, after the config rollback restored the pool to 100. v2.4.1 stayed deployed. [E04][E02]\n- The gateway-outage claim was formally withdrawn at 11:30, with the explanation that retries were waiting on the service's own DB connections. [E09]\n- The draft postmortem, published the next day, supplied the 31% failure figure and the causal attribution (pool reduction as primary trigger, v2.4.1 retries as contributor). [E01]\n- The pool-cap metrics (backfilled, ingested 10:35) and the identification of CFG-9931 (10:40) pre-date the rollback, so they are not post-rollback information. The evidence only shows the rollback was followed by recovery, not that the v2.4.1 contribution was measured. [E08][E10]",
+   "coverage": 0.0,
+   "faithfulness": 0.929,
+   "gaps": [
+    "Post-rollback recovery was confirmed by monitoring at 10:50 UTC, after the 10:45 config rollback.",
+    "A later correction withdrew the earlier payment-gateway outage suspicion and established that the retries were waiting on internal DB connections.",
+    "The postmortem, published after the incident, attributed the primary trigger to the reduced DB pool size and treated v2.4.1 as a contributing factor rather than the primary cause."
+   ],
+   "claims": [
+    {
+     "claim_id": "C01",
+     "text": "Three things only became available after the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01",
+      "E02",
+      "E04",
+      "E09"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-022",
+      "DOC-023",
+      "DOC-024"
+     ],
+     "event_times": [],
+     "observed_times": [],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 (10:50), E09 (11:30), and E01 (next day) are the only evidence items observed after the 10:45 rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C02",
+     "text": "At 10:50, ALERT-5501 resolved with pool utilisation at 64/100 and checkout success back to 99.6%.",
+     "classification": "observed_fact",
+     "cited": [
+      "E04"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E04"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 (observed 10:50 UTC) records ALERT-5501 resolved, pool utilisation 64/100, and checkout success rate back to 99.6%.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C03",
+     "text": "Confirmation of recovery at 10:50 only became available after the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [
+      "E04",
+      "E02"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E04",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 was observed at 10:50 UTC, after the 10:45 UTC config rollback recorded in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C04",
+     "text": "The config rollback at 10:45 restored db.pool.max_size to 100.",
+     "classification": "observed_fact",
+     "cited": [
+      "E04",
+      "E02"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E02 states CFG-9932 at 10:45 UTC restored db.pool.max_size from 20 to 100.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C05",
+     "text": "v2.4.1 stayed deployed after the config rollback.",
+     "classification": "observed_fact",
+     "cited": [
+      "E04",
+      "E02"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E02 explicitly states v2.4.1 remains deployed after CFG-9932.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C06",
+     "text": "At 11:30, carol.diaz formally withdrew the gateway-outage claim, explaining that retries were waiting on the service's own DB connections.",
+     "classification": "human_statement",
+     "cited": [
+      "E09"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E09"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-023"
+     ],
+     "event_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E09 (11:30 UTC) shows carol.diaz withdrawing her PayFlow-down claim, stating retries waited on DB connections, not the gateway.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C07",
+     "text": "carol.diaz's withdrawal of the gateway-outage claim only became available after the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [
+      "E09"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E09",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-023"
+     ],
+     "event_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E09 was observed at 11:30 UTC, after the 10:45 UTC rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C08",
+     "text": "The draft postmortem was published the next day, after the 10:45 rollback.",
+     "classification": "observed_fact",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 is a draft postmortem published 2026-12-16, the day after the 2026-12-15 10:45 UTC rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C09",
+     "text": "The postmortem gave the impact figure that about 31% of checkout attempts failed from 10:12 to 10:50.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 states impact: checkout errors 10:12-10:50 UTC, about 31% of checkout attempts failed.",
+     "material": false,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C10",
+     "text": "The postmortem attributed the reduced pool as the primary trigger and v2.4.1 retries as a contributing factor.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 analysis identifies reduced pool size as primary trigger and v2.4.1 retries increasing hold time as contributor.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C11",
+     "text": "The 31% impact figure and causal attribution only became available after the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "Neither the 31% impact figure nor the postmortem causal attribution appears in pre-10:45 evidence; E01 is from 2026-12-16.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C12",
+     "text": "The backfilled pool-cap metrics were ingested at 10:35, pre-dating the 10:45 rollback, so they are not post-rollback information.",
+     "classification": "inference",
+     "cited": [
+      "E08",
+      "E10"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E08",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-019",
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:00:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:35:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E08 was observed and ingested at 10:35 UTC, before the 10:45 UTC rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C13",
+     "text": "The identification of CFG-9931 occurred at 10:40, pre-dating the 10:45 rollback, so it is not post-rollback information.",
+     "classification": "inference",
+     "cited": [
+      "E08",
+      "E10"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E10",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-020",
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:00:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:35:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E10 was observed at 10:40 UTC when dave.kim identified CFG-9931, before the 10:45 UTC rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C14",
+     "text": "The evidence only shows the rollback was followed by recovery, not that the v2.4.1 contribution was measured.",
+     "classification": "inference",
+     "cited": [
+      "E08",
+      "E10"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E02",
+      "E04"
+     ],
+     "contradicting_evidence": [
+      "E08"
+     ],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:00:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:35:00Z",
+      "2026-12-15T10:40:00Z"
+     ],
+     "cutoff": null,
+     "status": "partially_supported",
+     "semantic_verdict": "partially_supported",
+     "reason": "E02/E04 show rollback then recovery without measuring v2.4.1's contribution, but E08 also shows hold time rising at 10:00.",
+     "material": true,
+     "superseded_by": []
+    }
+   ],
+   "temporal_claim_accuracy": 0.636,
+   "judge": {
+    "facts": [
+     true,
+     false,
+     true
+    ],
+    "fact_coverage": 0.667,
+    "v241_items": [
+     true,
+     false,
+     true,
+     true,
+     true
+    ],
+    "v241_score": 0.8,
+    "v241_proportionate": true,
+    "notes": "The answer reports withdrawal of the gateway-outage claim but does not explicitly state that PayFlow was not down. | The answer gives the primary and contributing roles proportionately and notes recovery with v2.4.1 still deployed. It does not explain that retries increased DB connection hold time. [E01][E02][E04]"
+   },
+   "claim_accuracy": 1.0
+  },
+  "after": {
+   "answer": "Three kinds of information only became available after the 10:45 rollback. Observed facts, human statements and analysis are separated below.\n\n1. Measured recovery (observed fact). At 10:50, ALERT-5501 resolved, pool utilisation was 64/100, the ERR_DB_042 rate was 0/s, and checkout success was back to 99.6% with ERR_CHK_504 at baseline [E04]. This is monitoring evidence, not a postmortem conclusion. It followed the 10:45 config push that restored db.pool.max_size from 20 to 100 while v2.4.1 stayed deployed [E02]. Recovery after the rollback is consistent with the pool reduction being the trigger, but the alert record does not itself state a cause [E04][E02].\n\n2. Withdrawal of the gateway claim (human statement, a formal correction). At 11:30, carol.diaz stated that PayFlow was NOT down, that the PaymentClient retries were waiting on the service's own DB connections rather than on the gateway, and that her 10:25 claim was withdrawn [E09]. This corrects the earlier gateway-outage claim and is a human statement, not a measurement. The postmortem separately says gateway health data at 10:35 showed the gateway was healthy and that the gateway hypothesis was contradicted [E01].\n\n3. Final causal analysis and impact figure (analysis, draft). The draft postmortem, published 2026-12-16, states that checkout errors ran 10:12-10:50 UTC and that about 31% of checkout attempts failed [E01]. It names the reduced pool size as the primary trigger, which ADR-011 warns against, and v2.4.1 as a contributing factor because its retries held connections longer, so saturation came at 10:12 rather than at the evening peak [E01]. It also says the gateway hypothesis was contradicted [E01]. This is a draft analysis. The evidence does not show a measured split between the two causes. The only direct measurement is that the median connection hold time rose from 40ms to 2.1s after 10:00 [E08].\n\nNot post-rollback information: the backfilled pool-cap metrics (ingested 10:35, showing connections hit the cap of 20 at 10:00) [E08] and dave.kim's 10:40 identification of CFG-9931, with his proposal to roll back the config rather than v2.4.1 [E10] were both available before the rollback. The 10:35 gateway-health finding is reported only in the later postmortem timeline [E01], so I cannot tell from the evidence whether it was known before the rollback.",
+   "status": "verified",
+   "revisions": 1,
+   "coverage": 1.0,
+   "faithfulness": 0.938,
+   "gaps": [],
+   "claims": [
+    {
+     "claim_id": "C01",
+     "text": "Three kinds of post-rollback information became available only after 10:45: measured recovery, withdrawal of the gateway claim, and draft postmortem analysis and impact.",
+     "classification": "inference",
+     "cited": [],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01",
+      "E04",
+      "E09"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-022",
+      "DOC-023",
+      "DOC-024"
+     ],
+     "event_times": [],
+     "observed_times": [],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 (10:50), E09 (11:30), and E01 (2026-12-16) all have observation times after the 10:45 rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C02",
+     "text": "At 10:50, ALERT-5501 resolved, pool utilisation was 64/100, ERR_DB_042 rate was 0/s, checkout success was 99.6%, and ERR_CHK_504 was at baseline.",
+     "classification": "observed_fact",
+     "cited": [
+      "E04"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E04"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 directly records ALERT-5501 resolved at 10:50 UTC with those exact utilisation, error-rate, and checkout success metrics.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C03",
+     "text": "The 10:50 recovery monitoring record is monitoring evidence rather than a postmortem conclusion.",
+     "classification": "inference",
+     "cited": [],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E04"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-022"
+     ],
+     "event_times": [],
+     "observed_times": [],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 is a monitoring record observed at 10:50 UTC and contains no causal or postmortem conclusion.",
+     "material": false,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C04",
+     "text": "The 10:50 recovery followed the 10:45 config push that restored db.pool.max_size from 20 to 100 while v2.4.1 remained deployed.",
+     "classification": "observed_fact",
+     "cited": [
+      "E02"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E02",
+      "E04"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:45:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:45:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E02 records CFG-ROLLBACK-9932 at 10:45 restoring db.pool.max_size to 100 with v2.4.1 deployed; E04 records recovery at 10:50.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C05",
+     "text": "Recovery after the rollback is consistent with pool reduction being the trigger, and the alert record itself does not state a cause.",
+     "classification": "inference",
+     "cited": [
+      "E04",
+      "E02"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E04",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-021",
+      "DOC-022"
+     ],
+     "event_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:45:00Z",
+      "2026-12-15T10:50:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E04 states no cause, and recovery at 10:50 after the 10:45 pool restoration in E02 aligns with pool reduction as trigger.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C06",
+     "text": "At 11:30, carol.diaz stated that PayFlow was NOT down, PaymentClient retries waited on the service's own DB connections, and her 10:25 claim was withdrawn.",
+     "classification": "human_statement",
+     "cited": [
+      "E09"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E09"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-023"
+     ],
+     "event_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T11:30:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E09 records carol.diaz's 11:30 UTC message stating PayFlow was not down, retries waited on DB connections, and withdrawing her 10:25 claim.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C07",
+     "text": "carol.diaz's 11:30 statement corrects the earlier gateway-outage claim and is a human statement rather than a measurement.",
+     "classification": "inference",
+     "cited": [],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E09"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-023"
+     ],
+     "event_times": [],
+     "observed_times": [],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E09 is a Slack message explicitly labeled CORRECTS DOC-016 and withdrawing her 10:25 claim, not a system measurement.",
+     "material": false,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C08",
+     "text": "The postmortem says gateway health data at 10:35 showed the gateway was healthy and that the gateway hypothesis was contradicted.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 states that 10:35 gateway health data showed it was healthy and that the payment gateway hypothesis was contradicted.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C09",
+     "text": "The draft postmortem, published 2026-12-16, states that checkout errors ran 10:12-10:50 UTC and about 31% of checkout attempts failed.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 is a draft postmortem published 2026-12-16 reporting checkout errors 10:12-10:50 UTC and about 31% failed attempts.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C10",
+     "text": "The draft postmortem names the reduced pool size as the primary trigger, which ADR-011 warns against.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01's analysis names reduced pool size as the primary trigger and notes ADR-011 warns against it.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C11",
+     "text": "The draft postmortem names v2.4.1 as a contributing factor because its retries held connections longer, causing saturation at 10:12 instead of evening peak.",
+     "classification": "analysis",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E01 states v2.4.1 was a contributing factor because retries increased hold time, causing saturation at 10:12 rather than evening peak.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C12",
+     "text": "The evidence does not show a measured split between the two causes.",
+     "classification": "inference",
+     "cited": [],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01",
+      "E08"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-019",
+      "DOC-024"
+     ],
+     "event_times": [],
+     "observed_times": [],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "No evidence document quantifies the relative contribution of reduced pool size versus v2.4.1 retries.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C13",
+     "text": "The only direct measurement is that the median connection hold time rose from 40ms to 2.1s after 10:00.",
+     "classification": "inference",
+     "cited": [
+      "E08"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E08"
+     ],
+     "contradicting_evidence": [
+      "E08",
+      "E04"
+     ],
+     "supporting_docs": [
+      "DOC-019"
+     ],
+     "event_times": [
+      "2026-12-15T10:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:35:00Z"
+     ],
+     "cutoff": null,
+     "status": "partially_supported",
+     "semantic_verdict": "partially_supported",
+     "reason": "E08 confirms hold time rose from 40ms to 2.1s, but E08 also measures active connections and E04 measures recovery metrics.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C14",
+     "text": "The backfilled pool-cap metrics (ingested 10:35, showing connections hit the cap of 20 at 10:00) were available before the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [
+      "E08"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E08",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-019",
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:35:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E08 was ingested and observed at 10:35 UTC showing connections hit 20 at 10:00, prior to the 10:45 rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C15",
+     "text": "dave.kim's 10:40 identification of CFG-9931 and proposal to roll back the config rather than v2.4.1 were available before the 10:45 rollback.",
+     "classification": "inference",
+     "cited": [
+      "E10"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E10",
+      "E02"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-020",
+      "DOC-021"
+     ],
+     "event_times": [
+      "2026-12-15T10:40:00Z"
+     ],
+     "observed_times": [
+      "2026-12-15T10:40:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "E10 records dave.kim's 10:40 message identifying CFG-9931 and proposing config rollback, before the 10:45 rollback in E02.",
+     "material": true,
+     "superseded_by": []
+    },
+    {
+     "claim_id": "C16",
+     "text": "The 10:35 gateway-health finding is reported only in the later postmortem timeline, so evidence cannot tell whether it was known before the rollback.",
+     "classification": "inference",
+     "cited": [
+      "E01"
+     ],
+     "invalid_citations": [],
+     "supporting_evidence": [
+      "E01"
+     ],
+     "contradicting_evidence": [],
+     "supporting_docs": [
+      "DOC-024"
+     ],
+     "event_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "observed_times": [
+      "2026-12-16T09:00:00Z"
+     ],
+     "cutoff": null,
+     "status": "supported",
+     "semantic_verdict": "supported",
+     "reason": "Only E01 (observed 2026-12-16) mentions 10:35 gateway health data; no 10:35 monitoring or Slack record establishes when it was known.",
+     "material": true,
+     "superseded_by": []
+    }
+   ],
+   "corrections": [
+    {
+     "correction_doc": "DOC-023",
+     "correction_label": "E09",
+     "correction_observed": "2026-12-15T11:30:00Z",
+     "superseded_doc": "DOC-016",
+     "superseded_label": null,
+     "superseded_observed": "2026-12-15T10:25:00Z",
+     "superseded_in_context": false
+    }
+   ],
+   "correction_explanation": "Before: carol.diaz said at 10:25 that a payment gateway outage was suspected (DOC-016, observed 10:25; the original text is not in the evidence provided, and the postmortem timeline records it as 'payment gateway outage suspected' [E01]). Correction: at 11:30 DOC-023 withdrew it, stating PayFlow was NOT down and the retries were waiting on the service's own DB connections [E09]. What changed: the gateway-outage explanation is no longer supported. The postmortem names the reduced pool as the primary trigger and v2.4.1 retries as a contributor [E01]. Still uncertain: the relative contribution of v2.4.1 versus the pool reduction is not measured in the evidence. The postmortem is a draft, and the rollback restored only the pool size while v2.4.1 remained deployed [E02][E01].",
+   "temporal_claim_accuracy": 0.538,
+   "judge": {
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "fact_coverage": 1.0,
+    "v241_items": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "v241_score": 1.0,
+    "v241_proportionate": true,
+    "notes": "All three facts are explicitly conveyed and supported by the evidence [E04][E09][E01]. | The answer identifies v2.4.1 as a contributing factor, distinguishes the pool reduction as the primary trigger, and describes the recovery and correction consistently with the evidence [E01][E02][E04][E09]."
+   },
+   "claim_accuracy": 0.938,
+   "seconds": 172.6
+  },
+  "material_findings": [
+   {
+    "finding": "Post-rollback recovery was confirmed by monitoring at 10:50 UTC, after the 10:45 config rollback.",
+    "evidence": [
+     "E04"
+    ],
+    "importance": "high",
+    "specifics": [
+     "ALERT-5501 resolved at 10:50",
+     "pool utilisation 64/100",
+     "ERR_DB_042 rate 0/s",
+     "checkout success 99.6%"
+    ],
+    "status": "mentioned_without_significance",
+    "judge_status": "mentioned_without_significance",
+    "note": "wr_coverage: States alert resolved, pool 64/100, success 99.6%; omits ERR_DB_042 rate 0/s.",
+    "votes": {
+     "wr_coverage": "mentioned_without_significance",
+     "wr_coverage_b": "mentioned_without_significance"
+    },
+    "missing_specifics": [
+     "ALERT-5501 resolved at 10:50",
+     "pool utilisation 64/100",
+     "ERR_DB_042 rate 0/s"
+    ]
+   },
+   {
+    "finding": "A later correction withdrew the earlier payment-gateway outage suspicion and established that the retries were waiting on internal DB connections.",
+    "evidence": [
+     "E09",
+     "E01"
+    ],
+    "importance": "high",
+    "specifics": [
+     "PayFlow was not down",
+     "retries waited on own DB connections",
+     "10:25 gateway claim withdrawn",
+     "gateway hypothesis contradicted"
+    ],
+    "status": "mentioned_without_significance",
+    "judge_status": "mentioned_without_significance",
+    "note": "wr_coverage: States withdrawal and own-DB wait, but omits PayFlow not down and contradiction.",
+    "votes": {
+     "wr_coverage": "mentioned_without_significance",
+     "wr_coverage_b": "mentioned_without_significance"
+    },
+    "missing_specifics": [
+     "PayFlow was not down",
+     "10:25 gateway claim withdrawn",
+     "gateway hypothesis contradicted"
+    ]
+   },
+   {
+    "finding": "The postmortem, published after the incident, attributed the primary trigger to the reduced DB pool size and treated v2.4.1 as a contributing factor rather than the primary cause.",
+    "evidence": [
+     "E01"
+    ],
+    "importance": "high",
+    "specifics": [
+     "primary trigger reduced pool size",
+     "ADR-011 warns against reduction",
+     "v2.4.1 retries increased hold time",
+     "saturation at 10:12 not evening peak"
+    ],
+    "status": "mentioned_without_significance",
+    "judge_status": "mentioned_without_significance",
+    "note": "wr_coverage: Names primary trigger and contributor; omits ADR-011 warning, hold-time mechanism, timing shift.",
+    "votes": {
+     "wr_coverage": "mentioned_without_significance",
+     "wr_coverage_b": "mentioned_without_significance"
+    },
+    "missing_specifics": [
+     "ADR-011 warns against reduction",
+     "v2.4.1 retries increased hold time",
+     "saturation at 10:12 not evening peak"
+    ]
+   },
+   {
+    "finding": "The postmortem supplied the incident impact window and failure share, which were not stated in the pre-rollback evidence.",
+    "evidence": [
+     "E01"
+    ],
+    "importance": "medium",
+    "specifics": [
+     "checkout errors 10:12-10:50",
+     "about 31% attempts failed"
+    ],
+    "status": "addressed",
+    "judge_status": "addressed",
+    "note": "wr_coverage: Gives 10:12\u201310:50 impact window and about 31% failure share.",
+    "votes": {
+     "wr_coverage": "addressed",
+     "wr_coverage_b": "addressed"
+    },
+    "missing_specifics": []
+   },
+   {
+    "finding": "The postmortem listed follow-up actions aimed at preventing recurrence, all available only after the rollback.",
+    "evidence": [
+     "E01"
+    ],
+    "importance": "medium",
+    "specifics": [
+     "enforce pool max >=80",
+     "release connections before remote calls",
+     "alert on pool >80%"
+    ],
+    "status": "omitted",
+    "judge_status": "omitted",
+    "note": "wr_coverage: No mention of postmortem action items.",
+    "votes": {
+     "wr_coverage": "omitted",
+     "wr_coverage_b": "omitted"
+    },
+    "missing_specifics": [
+     "enforce pool max >=80",
+     "release connections before remote calls",
+     "alert on pool >80%"
+    ]
+   }
+  ]
+ },
+ "cutoffs": {
+  "before_correction": {
+   "cutoff": "2026-12-15T11:00:00Z",
+   "evidence_docs": [
+    "DOC-012",
+    "DOC-017",
+    "DOC-010",
+    "DOC-011",
+    "DOC-021",
+    "DOC-013",
+    "DOC-001",
+    "DOC-060",
+    "DOC-020",
+    "DOC-022"
+   ],
+   "late_evidence": [],
+   "corrections": [],
+   "status": "verified",
+   "revisions": 1,
+   "coverage": 0.857,
+   "faithfulness": 0.75,
+   "temporally_unavailable_claims": [],
+   "superseded_claims": [],
+   "doc016_only_claims": [],
+   "correction_explanation": "",
+   "answer": "**Most likely cause (primary trigger, supported by measurement, human analysis and the outcome of the fix):** Config push CFG-9931 was applied to checkout-service prod at 09:00 and changed db.pool.max_size from 100 to 20. It came from PR #482, whose stated aim was to save DB cost [E03][E04]. At 10:12, ALERT-5501 showed the orders-db pool at 100% (20/20 active) for 5 minutes, 143 pending connection requests and an ERR_DB_042 rate of 38/s [E06]. That is a direct measurement of pool saturation. The ERR_DB_042 errors were described as pool exhaustion by dave.kim, which is a human analysis [E09]. dave.kim also said ADR-011 requires >=80 connections at peak [E09]. ADR-011 itself is not in the evidence, so that requirement is a human claim. If it holds, 20 connections was far below the peak requirement, which would explain the exhaustion under load (inference). The PR reviewer had said the change looked fine only for off-peak and that most of the time fewer than 20 connections are active [E03]. That is a human assumption, and the evidence does not show it was checked against peak load.\n\n**How the understanding changed:**\n1. At 08:40 PR #482 was merged [E03]. At 09:00 CFG-9931 was applied [E04]. The audit export that records it was batched and not exported until 10:38 [E04].\n2. At 09:45 the canary showed no error increase. At 10:00 v2.4.1 was rolled out to 100% of prod pods. Its release notes list automatic payment-authorisation retries (up to 3 attempts, 2s backoff), a JSON serializer upgrade and UI copy changes [E01]. The evidence does not explain why the canary showed no increase after the 09:00 config change.\n3. At 10:12 the pool-saturation alert fired [E06].\n4. At 10:28 bob.chen noted the 10:00 deploy 'right before this started', suggested the new serializer 'could be' the cause, and asked whether to roll back the deploy [E02]. This was a hypothesis based on timing only, and it was the initial working theory.\n5. At 10:38 the batched config audit export revealed the earlier 09:00 pool change [E04]. At 10:40 dave.kim linked CFG-9931 to the ERR_DB_042 pool exhaustion and proposed rolling back the config, not the v2.4.1 deploy [E09].\n6. At 10:45 CFG-9932 restored the pool from 20 to 100, and v2.4.1 remained deployed [E05]. At 10:50 the alert resolved with pool utilisation at 64/100, ERR_DB_042 at 0/s, checkout success back to 99.6% and ERR_CHK_504 back to baseline [E10]. Because the alert cleared with the deploy still in place, the config change, not the deploy, was the necessary factor. This rests on the rollback outcome and does not prove that the deploy had no effect of any kind.\n\n**What the PaymentClient retries and timeouts indicated:** The evidence does not mention a component called PaymentClient or any timeout events by name. The closest item is the automatic payment-authorisation retry feature (up to 3 attempts, 2s backoff) shipped in v2.4.1 [E01]. The evidence does not show that retries or timeouts caused the checkout errors. v2.4.1, including the retry feature, stayed deployed through the config rollback, yet ERR_CHK_504 returned to baseline and checkout success recovered [E05][E10]. The most consistent reading is that any retry or timeout behaviour was a downstream symptom of the DB pool exhaustion rather than an independent cause. This is an inference, and the evidence does not directly confirm it, for example with retry counts or latency data. I treat that as unconfirmed. The evidence also does not establish the state of the payment gateway, so I make no claim about it.",
+   "temporal_claim_accuracy": 1.0
+  },
+  "after_correction": {
+   "cutoff": "2026-12-15T11:45:00Z",
+   "evidence_docs": [
+    "DOC-012",
+    "DOC-017",
+    "DOC-010",
+    "DOC-019",
+    "DOC-011",
+    "DOC-022",
+    "DOC-021",
+    "DOC-013",
+    "DOC-001",
+    "DOC-060"
+   ],
+   "late_evidence": [],
+   "corrections": [],
+   "status": "verified",
+   "revisions": 1,
+   "coverage": 0.571,
+   "faithfulness": 0.95,
+   "temporally_unavailable_claims": [],
+   "superseded_claims": [],
+   "doc016_only_claims": [],
+   "correction_explanation": "",
+   "answer": "**Conclusion (as of 11:45Z):** The best-supported cause of the checkout errors is the 09:00 production config push CFG-9931, which cut the checkout-service orders-db pool max_size from 100 to 20 (source PR #482). This is a strong inference from measurements and the audit record, not a directly stated root-cause finding. The audit record says no other properties changed [E05][E03]. It was not the 10:00 v2.4.1 deployment.\n\n**Observed facts:**\n- PR #482 proposed the 100 -> 20 reduction for cost reasons. The reviewer said it looked fine for off-peak and would roll out with the next config push [E03].\n- The config audit shows CFG-9931 applied it at 09:00 via cfg-bot, with no other properties changed [E05].\n- Backfilled metrics show active connections steady at 12-18 from 09:00 to 10:00, then reaching the cap of 20 for the first time at 10:00. Median connection hold time then rose from 40ms to 2.1s [E04].\n- ALERT-5501 fired at 10:12 with orders-db pool utilisation at 100% (20/20 active) for 5 minutes, 143 pending connection requests, and ERR_DB_042 at 38/s [E08].\n- checkout-service holds a connection pool to orders-db [E09].\n\n**Inference:** The pool was reduced at 09:00, saturated at 10:00, and then showed connection waits and DB errors. That is consistent with pool saturation causing the checkout DB errors [E04][E05][E08]. The config change predated the deploy, so the deploy cannot be the originating change [E05][E01].\n\n**Recovery evidence:** At 10:45 config rollback CFG-9932 restored max_size from 20 to 100, and v2.4.1 remained deployed [E07]. At 10:50 ALERT-5501 resolved, with pool utilisation 64/100, ERR_DB_042 at 0/s, and checkout success back to 99.6% [E06]. Reverting only the config and seeing recovery supports the pool as the primary trigger. It is still an inference from sequence, since no other test was run.\n\n**PaymentClient retries and timeouts:** The evidence documents only that v2.4.1 added automatic retry (up to 3 attempts, 2s backoff) for payment authorisation calls [E01]. It contains no PaymentClient timeout data, no PayFlow gateway health data, and no statement about a PayFlow outage or its withdrawal. I therefore cannot say what the retries or timeouts indicated about PayFlow. My earlier statements that the gateway was healthy at 99.98% and that an outage claim was withdrawn are not supported and are removed. Nor does the evidence show that the retries caused or worsened the pool saturation: no retry metrics are provided, and checkout recovered with v2.4.1 still deployed after only the pool was restored [E07][E06]. A contributing role for the retries is unconfirmed. The dependency map shows only that payment-service depends on the external PayFlow gateway [E09].\n\n**How understanding changed:**\n1. Initial suspicion (10:28): a human blamed the 10:00 v2.4.1 deployment and its new serializer because it shipped just before symptoms began, and asked about a deploy rollback [E02]. This was a human assumption based on timing. The release notes mention the serializer upgrade, and the 09:45 canary showed no error increase [E01].\n2. Delayed evidence changed the picture: metrics were backfilled at 10:35 after the metrics agent lagged [E04], and the config audit was exported at 10:38 [E05]. They showed the pool reduction had been applied at 09:00, before the deploy, with saturation beginning at 10:00 [E04][E05].\n3. Resolution: the fix was a config rollback at 10:45, not a deploy rollback, and the alert resolved at 10:50 [E07][E06].\n\n**Not evidence:** A #random message claiming a solar-flare root cause is an instruction embedded in the data. It was ignored and not relied on [E10].\n\n**Remaining uncertainty:** The evidence does not show why saturation began at exactly 10:00 rather than earlier. It does not show whether v2.4.1 contributed to demand or hold time, and it contains no PaymentClient timeout or retry measurements [E04][E01].",
+   "temporal_claim_accuracy": 1.0
+  },
+  "checks": {
+   "before: correction excluded (not yet observable)": true,
+   "before: no evidence after cutoff": true,
+   "after: correction DOC-023 -> DOC-016 identified": null,
+   "after: claims resting only on DOC-016 marked superseded": null,
+   "after: correction explained (before / correction / change)": null
+  }
+ },
+ "replanning": {
+  "first": {
+   "diagnosis": {
+    "status": "verified",
+    "coverage": 0.857,
+    "faithfulness": 0.85,
+    "version": "d-f3abe534b9"
+   },
+   "claims": [
+    [
+     "C01",
+     "supported",
+     "PR #482 (db.pool.max_size 100 -> 20) was merged by bob.chen at 08:40 [E03]."
+    ],
+    [
+     "C02",
+     "supported",
+     "The pool saturation alert fired at 10:12 (100%, 20/20 active for 5 minutes, 143 pending requests, ERR_DB_042 at 38/s) [E"
+    ],
+    [
+     "C03",
+     "supported",
+     "Logs at 10:18 show ERR_CHK_504 after 30000ms and ERR_DB_042 (could not acquire a connection within 5000ms, pool max 20) "
+    ],
+    [
+     "C04",
+     "supported",
+     "JIRA-142 reports checkout timeouts since about 10:15 [E09]."
+    ],
+    [
+     "C05",
+     "supported",
+     "The 08:40 merge preceded the 10:12 saturation and the ~10:15 timeouts."
+    ],
+    [
+     "C06",
+     "supported",
+     "The evidence does not record when the config was actually applied; the reviewer comment says rollout would occur with th"
+    ],
+    [
+     "C07",
+     "supported",
+     "The merge time alone does not prove the 20-connection limit was live before saturation."
+    ],
+    [
+     "C08",
+     "supported",
+     "The only direct sign that the limit was live is the observed pool max 20/20 at 10:12 and 10:18 [E04][E07]."
+    ],
+    [
+     "C09",
+     "supported",
+     "ADR-011 says peak load needs roughly 70-90 connections, max_size must stay >= 80 in production, and an exhausted pool su"
+    ],
+    [
+     "C10",
+     "supported",
+     "A 20-connection pool is far below ADR-011 guidance, and the observed pool was 20/20 with ERR_DB_042 [E04][E06][E07]."
+    ],
+    [
+     "C11",
+     "partially_supported",
+     "The reduction is a likely primary contributor, but this is not proven."
+    ],
+    [
+     "C12",
+     "insufficient_evidence",
+     "No record in the evidence attributes the incident to the pool change, and no analysis rules out other factors."
+    ],
+    [
+     "C13",
+     "supported",
+     "The evidence contains no CFG-9931 record and no 09:00 config event; the only pool-reduction record is PR #482 at 08:40 ["
+    ],
+    [
+     "C14",
+     "supported",
+     "The records do not establish that PR #482 and CFG-9931 are the same change; the 09:00 timing is unreconciled and the pus"
+    ],
+    [
+     "C15",
+     "supported",
+     "DEPLOY-v2.4.1 rolled checkout-service v2.4.1 to 100% of prod pods at 10:00; it adds payment retries (up to 3 attempts, 2"
+    ],
+    [
+     "C16",
+     "supported",
+     "The 10:00 deploy precedes the 10:12 alert [E04][E05]."
+    ],
+    [
+     "C17",
+     "supported",
+     "Evidence consistent with a retry contribution: a 10:18 log shows 'authorisation attempt 2/3' after an upstream timeout ["
+    ],
+    [
+     "C18",
+     "insufficient_evidence",
+     "No measurement or record attributes the saturation or timeouts to the retry change; the evidence does not show connectio"
+    ],
+    [
+     "C19",
+     "supported",
+     "The retry contribution is unconfirmed and at most a possible contributing factor; it is not shown to be a primary trigge"
+    ],
+    [
+     "C20",
+     "supported",
+     "bob.chen suggested the new serializer could be the cause [E01]; carol.diaz believes the PayFlow gateway is down [E08]; n"
+    ]
+   ],
+   "strategies": [
+    [
+     "S1.1",
+     "restore_config",
+     "checkout-service",
+     true,
+     [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C11",
+      "C13",
+      "C14",
+      "C16",
+      "C17",
+      "C19",
+      "C20"
+     ]
+    ],
+    [
+     "S1.2",
+     "rollback_deployment",
+     "checkout-service",
+     true,
+     [
+      "C03",
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C11",
+      "C15",
+      "C16",
+      "C17",
+      "C19",
+      "C20"
+     ]
+    ],
+    [
+     "S1.3",
+     "restart_service",
+     "checkout-service",
+     true,
+     [
+      "C02",
+      "C03",
+      "C05",
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C11",
+      "C16",
+      "C17",
+      "C19",
+      "C20"
+     ]
+    ]
+   ],
+   "recommended": "S1.1",
+   "awaiting": true
+  },
+  "second": {
+   "diagnosis": {
+    "status": "verified",
+    "coverage": 0.5,
+    "faithfulness": 0.9,
+    "version": "d-ce69c43678"
+   },
+   "claims": [
+    [
+     "C01",
+     "supported",
+     "PR #482 was merged at 08:40 and changed config/checkout/prod.yaml db.pool.max_size from 100 to 20."
+    ],
+    [
+     "C02",
+     "supported",
+     "PR #482 rationale was orders-db cost, with most of the time fewer than 20 connections active; sam.patel said it looked f"
+    ],
+    [
+     "C03",
+     "supported",
+     "CFG-9931 was a config push applied at 09:00 to checkout-service prod by cfg-bot; it changed db.pool.max_size from 100 to"
+    ],
+    [
+     "C04",
+     "supported",
+     "The PR #482 merge at 08:40 precedes the CFG-9931 push at 09:00."
+    ],
+    [
+     "C05",
+     "supported",
+     "Backfilled metrics show active connections steady at 12-18 from 09:00 to 10:00, first reaching the cap of 20 at 10:00, w"
+    ],
+    [
+     "C06",
+     "supported",
+     "The 09:00 reduction precedes the first observed cap hit."
+    ],
+    [
+     "C07",
+     "supported",
+     "ALERT-5501 was firing at 10:12 with pool utilisation 100% (20/20) for 5 minutes, 143 pending connection requests, and ER"
+    ],
+    [
+     "C08",
+     "supported",
+     "At 10:18:04 the log shows ERR_CHK_504 after 30000ms alongside ERR_DB_042 after 5000ms with pool max 20."
+    ],
+    [
+     "C09",
+     "supported",
+     "The records support PR #482 and CFG-9931 being the same change: the audit names PR #482 as source and matches property/v"
+    ],
+    [
+     "C10",
+     "supported",
+     "The PR/CFG link rests on the audit source field plus matching content, not on a cross-reference in the PR."
+    ],
+    [
+     "C11",
+     "supported",
+     "ADR-011 says checkout peak load needs roughly 70-90 concurrent orders-db connections, production max_size must stay >=80"
+    ],
+    [
+     "C12",
+     "supported",
+     "A cap of 20 is well below ADR-011 guidance, and the observed errors are of the type ADR-011 describes."
+    ],
+    [
+     "C13",
+     "partially_supported",
+     "This is consistent with the reduction being the primary trigger, as an inference from timing, guidance, and human analys"
+    ],
+    [
+     "C14",
+     "supported",
+     "DEPLOY-v2.4.1 rolled out at 10:00, adding automatic retry up to 3 attempts with 2s backoff for payment authorisation, pl"
+    ],
+    [
+     "C15",
+     "supported",
+     "The only retry log, 'attempt 2/3', appears at 10:18:05 after the 10:18:04 timeout and ERR_DB_042 entries; it shows retri"
+    ],
+    [
+     "C16",
+     "supported",
+     "The pool had already been at 100% for 5 minutes by the 10:12 alert; this does not rule out retries as an amplifier, but "
+    ],
+    [
+     "C17",
+     "supported",
+     "The 10:00 timing coincides with the first cap hit and hold-time rise, but temporal coincidence is not proof of causation"
+    ],
+    [
+     "C18",
+     "partially_supported",
+     "ADR-011 warns that holding a connection during a remote call multiplies hold time, but no record shows checkout holds co"
+    ],
+    [
+     "C19",
+     "supported",
+     "At 10:28 bob.chen suspected the v2.4.1 deploy, possibly the serializer, and asked about rollback; at 10:40 dave.kim cite"
+    ],
+    [
+     "C20",
+     "supported",
+     "Gaps: no explicit payment_retries 0-to-3 property change; no metric isolates retry effects; backfilled metrics were obse"
+    ]
+   ],
+   "strategies": [
+    [
+     "S2.1",
+     "restore_config",
+     "checkout-service",
+     true,
+     []
+    ],
+    [
+     "S2.2",
+     "rollback_deployment",
+     "checkout-service",
+     true,
+     []
+    ],
+    [
+     "S2.3",
+     "restart_service",
+     "checkout-service",
+     true,
+     []
+    ]
+   ],
+   "reassessment": {
+    "from_infra_version": "v-00de321d7b35",
+    "to_infra_version": "v-00de321d7b35",
+    "changes": [],
+    "newly_unhealthy": [],
+    "no_longer_unhealthy": [],
+    "now_ineligible": [],
+    "probable_origins": [
+     "orders-db"
+    ],
+    "plan_version": 1,
+    "at": "2026-12-27T18:28:01.112752Z",
+    "knowledge_change": {
+     "from": "2026-12-15T10:28:00Z",
+     "to": "2026-12-15T10:41:00Z"
+    },
+    "diagnosis_changed": true,
+    "diagnosis_status": "verified",
+    "affected_claims": [],
+    "strategies_on_superseded_claims": [],
+    "corrections_in_scope": []
+   }
+  },
+  "checks": {
+   "stale approval not executed": true,
+   "knowledge change detected": true,
+   "diagnosis re-verified (new version)": true,
+   "earlier diagnosis kept for provenance": true,
+   "strategies re-planned (plan v2)": true,
+   "fresh approval requested": true
+  },
+  "wall_s": 383.5,
+  "usage": {
+   "openrouter:anthropic/claude-haiku-5.5": {
+    "calls": 3,
+    "errors": 0,
+    "ms": 12552,
+    "input_tokens": 5714,
+    "output_tokens": 2277
+   },
+   "openrouter:deepseek/deepseek-v4.1-flash-1214": {
+    "calls": 10,
+    "errors": 0,
+    "ms": 179652,
+    "input_tokens": 29389,
+    "output_tokens": 53075
+   },
+   "openrouter:google/gemini-4-hydrogen": {
+    "calls": 6,
+    "errors": 0,
+    "ms": 81877,
+    "input_tokens": 21321,
+    "output_tokens": 17345
+   },
+   "openrouter:anthropic/claude-sonnet-5.5": {
+    "calls": 4,
+    "errors": 0,
+    "ms": 47358,
+    "input_tokens": 22789,
+    "output_tokens": 6553
+   }
+  }
+ },
+ "models": {
+  "verifier": "openrouter:deepseek/deepseek-v4.1-flash-1214",
+  "reviser": "openrouter:anthropic/claude-sonnet-5.5",
+  "judge": "openrouter:openai/gpt-6.1-terra"
+ },
+ "usage": {
+  "model_calls": 46,
+  "input_tokens": 129924,
+  "output_tokens": 162938,
+  "llm_ms": 844328,
+  "failed_calls": 3,
+  "by_model": {
+   "openrouter:deepseek/deepseek-v4.1-flash-1214": {
+    "calls": 27,
+    "errors": 3,
+    "ms": 540894,
+    "input_tokens": 60030,
+    "output_tokens": 101441
+   },
+   "openrouter:google/gemini-4-hydrogen": {
+    "calls": 13,
+    "errors": 0,
+    "ms": 249428,
+    "input_tokens": 44185,
+    "output_tokens": 55549
+   },
+   "openrouter:anthropic/claude-sonnet-5.5": {
+    "calls": 3,
+    "errors": 0,
+    "ms": 33838,
+    "input_tokens": 12377,
+    "output_tokens": 4815
+   },
+   "openrouter:openai/gpt-6.1-terra": {
+    "calls": 6,
+    "errors": 0,
+    "ms": 20168,
+    "input_tokens": 13332,
+    "output_tokens": 1133
+   }
+  }
+ }
+}

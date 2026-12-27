@@ -162,6 +162,10 @@ with tabs[1]:
               f"{faith} · revisions {dg.get('revisions', 0)}" + (f" · {dg['reason']}" if dg.get("reason") else ""))
         st.caption("Faithfulness (every claim supported) and completeness (every material finding addressed) are checked "
                    "separately. Citations, timing and corrections are checked in code; a valid citation is not proof.")
+        for c in dg.get("blocking_claims", []):
+            st.error(f"**Material claim contradicted** ({c['claim_id']}): {c['text']} · {c['reason']}")
+        for c in dg.get("advisory_contradictions", []):
+            st.warning(f"Immaterial claim contradicted, not blocking ({c['claim_id']}): {c['text']} · {c['reason']}")
         if dg.get("answer"):
             st.markdown("**Verified answer**")
             st.markdown(dg["answer"])
