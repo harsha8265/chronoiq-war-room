@@ -47,3 +47,11 @@
     - **Independent critic:** moved to a different model family, OpenRouter `google/gemini-4-hydrogen`, picked from OpenRouter's live model list (filtered to models that support structured outputs). A live War Room run resolved with it, and the critic call was recorded.
     - **Nebius adapter:** written against the current Token Factory docs (OpenAI-compatible base URL, `json_schema` output). It is off until a key is set.
     - **Not done yet:** no Nebius call has run, because the key is pending. `scripts/nebius_check.py` refuses to run without it.
+31. **Week 2 evaluator feedback (T5 / v2.4.1).** Read-only inspection of the Week 2 T5 results showed that retrieval was not the cause: recall 1.0, and the postmortem ranked first. The cause was answer completeness: the role of v2.4.1 was named but never explained. Inspecting War Room surfaced a related context loss: the evidence tool truncated items to 400 characters, which cut the postmortem's analysis.
+    - **Built:** atomic claim verification, material-fact coverage (separate from faithfulness), deterministic temporal and supersession rules, bounded revision, and a verified-diagnosis node before strategy generation.
+    - **Replanning:** claim-dependency checks on strategies, plus correction-driven replanning when new evidence becomes observable before execution.
+    - **Tests:** 12 new.
+    - **First live trial on T5:** the verifier hit its 6,000-token output limit. I bounded the output and raised the limit.
+    - **Coverage leniency:** the verifier initially rated the original "contributing factor" mention as *addressed*. I tightened "addressed" to require the mechanism.
+    - **Speed and agreement:** DeepSeek V4.1 Flash took 27 s; Gemini had taken 46 s in the earlier (pre-tightening) run, so the two are not compared on strictness. Two verifier models disagreed on coverage (DeepSeek 0.50, Qwen 0.83 on the same answer), which is recorded as verifier variance.
+    - **Credits:** the OpenRouter account ran out of credit (HTTP 402) before the regression benchmark could run.

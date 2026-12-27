@@ -107,7 +107,7 @@ with right:
     if s.get("conflicts"):
         st.warning("**Conflicting findings**\n" + "\n".join(f"- {x}" for x in s["conflicts"]))
 
-tabs = st.tabs(["Agent activity", "Approval center", "Recovery", "Evidence", "Report"])
+tabs = st.tabs(["Agent activity", "Verified diagnosis", "Approval center", "Recovery", "Evidence", "Report"])
 
 # ----------------------------------------------------------------------------- agent activity
 AGENT_NAME = {"investigator": "Investigator agent", "sre": "SRE agent", "impact": "Impact analysis agent"}
@@ -149,8 +149,45 @@ with tabs[0]:
         elif e["kind"] == "retry":
             st.markdown(f"`{ts}` 🔁 retry {d.get('attempt')} of `{d.get('tool')}`")
 
-# ----------------------------------------------------------------------------- approval center
+# ----------------------------------------------------------------------------- verified diagnosis
 with tabs[1]:
+    dg = s.get("diagnosis") or {}
+    if not dg:
+        st.caption("The diagnosis is verified after the investigation and before any strategy is generated.")
+    else:
+        badge = {"verified": st.success, "unresolved": st.warning}.get(dg["status"], st.error)
+        cov = "n/a" if dg.get("coverage") is None else f"{dg['coverage']:.0%}"
+        faith = "n/a" if dg.get("faithfulness") is None else f"{dg['faithfulness']:.0%}"
+        badge(f"**Diagnosis {dg['status']}** · cutoff {dg.get('cutoff')} · material-fact coverage {cov} · claims supported "
+              f"{faith} · revisions {dg.get('revisions', 0)}" + (f" · {dg['reason']}" if dg.get("reason") else ""))
+        st.caption("Faithfulness (every claim supported) and completeness (every material finding addressed) are checked "
+                   "separately. Citations, timing and corrections are checked in code; a valid citation is not proof.")
+        if dg.get("answer"):
+            st.markdown("**Verified answer**")
+            st.markdown(dg["answer"])
+        if dg.get("claims"):
+            st.markdown("**Atomic claims**")
+            st.dataframe(pd.DataFrame([{"id": c["claim_id"], "status": c["status"], "type": c["classification"],
+                                        "claim": c["text"], "supporting": ", ".join(c["supporting_evidence"]),
+                                        "contradicting": ", ".join(c["contradicting_evidence"]),
+                                        "observed": ", ".join(t[11:16] for t in c["observed_times"]),
+                                        "superseded by": ", ".join(c["superseded_by"])} for c in dg["claims"]]),
+                         hide_index=True, width="stretch")
+        if dg.get("findings"):
+            st.markdown("**Material findings** (derived from the question and evidence only)")
+            for f in dg["findings"]:
+                st.markdown(f"- {'✅' if f['status'] == 'addressed' else '⚠️'} `{f['status']}` {f['finding']}")
+        for c in dg.get("corrections", []):
+            st.info(f"**Correction in scope:** {c['correction_doc']} (observed {c['correction_observed'][11:16]}) corrects "
+                    f"{c['superseded_doc']} (observed {(c['superseded_observed'] or '')[11:16]}).")
+        if dg.get("correction_explanation"):
+            st.markdown("**What changed:** " + dg["correction_explanation"])
+        for h in s.get("diagnosis_history", []):
+            with st.expander(f"Earlier diagnosis (cutoff {h.get('cutoff')}, status {h.get('status')}) · kept for provenance"):
+                st.markdown(h.get("answer") or "–")
+
+# ----------------------------------------------------------------------------- approval center
+with tabs[2]:
     comp = s.get("comparison") or {}
     if s.get("awaiting_approval"):
         rec = comp.get("recommended")
@@ -163,6 +200,11 @@ with tabs[1]:
         if live_v != s["snapshot"]["infra_version"]:
             st.error("⚠️ **Live infrastructure has changed since these strategies were simulated.** Approving now will be "
                      "refused at execution as stale, and the War Room will reassess, re-plan and re-simulate.")
+        if comp.get("restricted"):
+            st.error(f"🛑 **No recommendation:** {comp['restricted']}. You may still authorize a strategy explicitly.")
+        if live.get("now") != s.get("now"):
+            st.error(f"⚠️ **New evidence is observable** (knowledge cutoff {s['now']} → {live['now']}). Approving now will be "
+                     "refused at execution: the diagnosis will be re-verified and strategies re-planned.")
         st.warning(f"**Awaiting your decision.** Nothing has been executed. Live infra version "
                    f"`{WR.WT.state_hash(live['config'], live.get('conditions', {}))}`; plan simulated on "
                    f"`{s['snapshot']['infra_version']}` (snapshot `{s['snapshot']['snapshot_id']}`).")
@@ -210,6 +252,13 @@ with tabs[1]:
             if c2.button("Inject: another engineer sets checkout pool to 40", width="stretch"):
                 sim.external_change(s["incident_key"], "checkout-service", "db.pool.max_size", 40)
                 st.rerun()
+            nxt = st.text_input("New evidence arrives: move the knowledge cutoff to", "2026-12-15T11:45:00Z")
+            if st.button("Inject: new evidence becomes observable (knowledge cutoff)", width="stretch"):
+                try:
+                    sim.advance_knowledge(s["incident_key"], nxt)
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
         approver = st.text_input("Approver", "sre-on-call")
         comment = st.text_input("Comment (required for revision)", "")
         b1, b2, b3 = st.columns(3)
@@ -237,7 +286,7 @@ with tabs[1]:
         st.caption("No strategy awaiting approval.")
 
 # ----------------------------------------------------------------------------- recovery
-with tabs[2]:
+with tabs[3]:
     rec, ver = s.get("receipt"), s.get("verification")
     if not rec:
         st.caption("No remediation executed yet.")
@@ -288,7 +337,7 @@ with tabs[2]:
                 st.dataframe(pd.DataFrame(ver["checks"]).astype({"value": str}) if "value" in pd.DataFrame(ver["checks"]) else pd.DataFrame(ver["checks"]), hide_index=True, width="stretch")
 
 # ----------------------------------------------------------------------------- evidence
-with tabs[3]:
+with tabs[4]:
     ev = s.get("evidence") or {}
     if not ev:
         st.caption("No historical evidence gathered in this incident. Use **Evidence Explorer** for the full temporal investigation.")
@@ -303,7 +352,7 @@ with tabs[3]:
                                     "text": e["text"][:150]} for e in ev["evidence"]]), hide_index=True, width="stretch")
 
 # ----------------------------------------------------------------------------- report
-with tabs[4]:
+with tabs[5]:
     rep = s.get("report")
     if not rep:
         st.caption("The report is produced when the incident reaches a terminal state.")

@@ -1,0 +1,84 @@
+{
+ "source": "chronoiq (Week 2) data/evaluation/results.jsonl",
+ "source_md5": "f12819338e60b27b1edcc1eff12810f7",
+ "row": {
+  "id": "T5",
+  "category": "temporal",
+  "variant": "F_chronoiq_single",
+  "question": "Which information about the checkout incident only became available after the 10:45 rollback?",
+  "cutoff": null,
+  "answer": "Three things only became available after the 10:45 rollback. The first was confirmation of recovery at 10:50: the alert resolved, pool utilisation was 64/100 and checkout success was back to 99.6% [E04]. The second was carol.diaz's 11:30 withdrawal of the gateway-outage claim, with the explanation that the retries were waiting on the service's own DB connections [E09]. The third was the postmortem, which gave the impact figure (about 31% of checkout attempts failed, 10:12-10:50) and the attribution of the reduced pool as the primary trigger with v2.4.1 as a contributing factor [E01]. The pool-cap metrics and the config finding were already known before the rollback [E08][E10].\n- The alert resolved at 10:50 with pool utilisation at 64/100 and checkout success back to 99.6%, after the config rollback restored the pool to 100. v2.4.1 stayed deployed. [E04][E02]\n- The gateway-outage claim was formally withdrawn at 11:30, with the explanation that retries were waiting on the service's own DB connections. [E09]\n- The draft postmortem, published the next day, supplied the 31% failure figure and the causal attribution (pool reduction as primary trigger, v2.4.1 retries as contributor). [E01]\n- The pool-cap metrics (backfilled, ingested 10:35) and the identification of CFG-9931 (10:40) pre-date the rollback, so they are not post-rollback information. The evidence only shows the rollback was followed by recovery, not that the v2.4.1 contribution was measured. [E08][E10]",
+  "abstain_flag": false,
+  "evidence_doc_ids": [
+   "DOC-024",
+   "DOC-021",
+   "DOC-015",
+   "DOC-022",
+   "DOC-012",
+   "DOC-060",
+   "DOC-017",
+   "DOC-019",
+   "DOC-023",
+   "DOC-020"
+  ],
+  "retrieval": {
+   "recall": 1.0,
+   "precision": 0.3,
+   "mrr": 1.0,
+   "ndcg": 0.812653045383133
+  },
+  "leaked_context_docs": [],
+  "leaked_cited_docs": [],
+  "citations": [
+   "E01",
+   "E02",
+   "E04",
+   "E08",
+   "E09",
+   "E10"
+  ],
+  "invalid_citations": [],
+  "correctness": 1.0,
+  "faithfulness": 1.0,
+  "unsupported_claims": [],
+  "abstained": false,
+  "should_abstain": false,
+  "contradicted_found": [
+   "payment gateway outage"
+  ],
+  "contradicted_expected": [],
+  "expected_status": null,
+  "total_ms": 12414,
+  "usage": {
+   "model_calls": 1,
+   "input_tokens": 5653,
+   "output_tokens": 1729,
+   "llm_ms": 11562
+  },
+  "judge_notes": "All three expected facts are covered with citations that match the evidence. The answer does not explicitly use the word refuted, but it reports the gateway-outage claim as withdrawn, which amounts to contradiction.",
+  "leading_hypothesis": "The information that first became available after the 10:45 rollback was the recovery confirmation (10:50), the withdrawal of the gateway-outage claim (11:30), and the postmortem analysis (next day).",
+  "leading_status": "Strongly supported",
+  "hypotheses": [
+   {
+    "statement": "The information that first became available after the 10:45 rollback was the recovery confirmation (10:50), the withdrawal of the gateway-outage claim (11:30), and the postmortem analysis (next day).",
+    "status": "Strongly supported"
+   },
+   {
+    "statement": "The pool-cap evidence (connections hitting the cap of 20, the CFG-9931 pool change) only became available after the rollback.",
+    "status": "Contradicted"
+   },
+   {
+    "statement": "The finding that the PayFlow gateway was healthy only became available after the rollback.",
+    "status": "Contradicted"
+   }
+  ],
+  "iterations": 0,
+  "node_ms": {
+   "plan": 0.013599987141788006,
+   "retrieve": 837.9697999916971,
+   "timeline": 1.5737999929115176,
+   "investigate": 11564.473699894734,
+   "verify": 1.1633000103756785
+  }
+ }
+}

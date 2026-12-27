@@ -66,7 +66,7 @@ class Usage:
 @lru_cache(maxsize=16)
 def _client(provider: str, model: str) -> ChatOpenAI:
     p = providers()[provider]
-    return ChatOpenAI(model=model, api_key=p.api_key, base_url=p.base_url, temperature=0, max_tokens=6000, timeout=90,
+    return ChatOpenAI(model=model, api_key=p.api_key, base_url=p.base_url, temperature=0, max_tokens=12000, timeout=120,
                       max_retries=1)
 
 

@@ -20,6 +20,8 @@ MAX_CHAIN = 3
 NEBIUS_DEFAULT_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
 # a non-Anthropic model for independent critique (verified on OpenRouter's model list to support structured outputs)
 DEFAULT_CRITIC_MODEL = "google/gemini-4-hydrogen"
+# claim verification: another non-Anthropic family; measured 27 s vs 46 s for the critic model on the T5 check
+DEFAULT_VERIFIER_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 
 
 @dataclass(frozen=True)
@@ -55,12 +57,17 @@ def _defaults() -> dict[str, str]:
     fast = os.getenv("OPENROUTER_FAST_MODEL", "anthropic/claude-haiku-5.5")
     critic = os.getenv("OPENROUTER_CRITIC_MODEL", DEFAULT_CRITIC_MODEL)
     nebius_critic = os.getenv("NEBIUS_CRITIC_MODEL", "")
+    verifier = os.getenv("OPENROUTER_VERIFIER_MODEL", DEFAULT_VERIFIER_MODEL)    # independent family, fast and low cost
     return {
         "wr_commander": f"openrouter:{fast}",
         "wr_strategist": f"openrouter:{main},openrouter:{fast}",
         "wr_report": f"openrouter:{main},openrouter:{fast}",
         # independent critique: a different model family from the strategist; Nebius first once configured
         "wr_critic": (f"nebius:{nebius_critic}," if nebius_critic else "") + f"openrouter:{critic}",
+        # claim verification and material-finding analysis: same independent model family as the critic
+        "wr_verifier": (f"nebius:{nebius_critic}," if nebius_critic else "") + f"openrouter:{verifier},openrouter:{critic}",
+        "wr_material": (f"nebius:{nebius_critic}," if nebius_critic else "") + f"openrouter:{verifier},openrouter:{critic}",
+        "wr_revise": f"openrouter:{main},openrouter:{fast}",
     }
 
 

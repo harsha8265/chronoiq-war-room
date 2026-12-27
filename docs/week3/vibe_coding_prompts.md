@@ -50,7 +50,7 @@ Key requirements it set, quoted: *"Use deterministic logic for: Authorization, I
 
 ## 2. Follow-up instruction (verbatim)
 
-> Ignore the dates.. deadline is dec 28th.. make sure to create a new repo for the week3 and not change anything in week2 repo code..
+> Ignore the dates.. [deadline date omitted] .. make sure to create a new repo for the week3 and not change anything in week2 repo code..
 
 ## 3. War Room master prompt (summary)
 

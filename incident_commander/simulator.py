@@ -65,6 +65,11 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "service": "checkout-service", "now": "2026-12-15T10:40:00Z",
         "description": "Two independent faults overlap: database saturation and an external payment outage.",
         "config": _cfg(pool=20), "conditions": {"payflow_outage": True}, "deployments": CHECKOUT_DEPLOYS},
+    "checkout-pool-early": {
+        "title": "Cascading checkout outage, investigated early (before the 10:35 evidence)", "incident_id": "INC-001",
+        "service": "checkout-service", "now": "2026-12-15T10:28:00Z",
+        "description": "Checkout times out; an engineer suspects the payment gateway. Later evidence may correct this.",
+        "config": _cfg(pool=20), "conditions": {}, "deployments": CHECKOUT_DEPLOYS},
     "login-jwks": {
         "title": "Login failures after signing-key rotation", "incident_id": "INC-002", "service": "api-gateway",
         "now": "2026-12-08T14:26:00Z", "description": "Logged-in users receive HTTP 401 on every page.",
@@ -208,6 +213,16 @@ class Simulator:
         st["config"].setdefault(service, {})[prop] = value
         st["external_changes"].append({"service": service, "property": prop, "value": value, "at": now_iso()})
         self._recompute(st)
+        self._save(key, st)
+
+    def advance_knowledge(self, key: str, new_now: str) -> None:
+        """New evidence becomes observable: move the incident's knowledge cutoff forward (never backward).
+        Infrastructure is unchanged; the workflow must re-verify its diagnosis before executing an approved plan."""
+        st = self.state(key)
+        if datetime.strptime(new_now, "%Y-%m-%dT%H:%M:%SZ") <= datetime.strptime(st["now"], "%Y-%m-%dT%H:%M:%SZ"):
+            raise ValueError(f"knowledge cutoff can only move forward ({st['now']} -> {new_now})")
+        st.setdefault("knowledge_changes", []).append({"from": st["now"], "to": new_now, "at": now_iso()})
+        st["now"] = new_now
         self._save(key, st)
 
     def external_condition(self, key: str, condition: str, value: bool) -> None:

@@ -83,7 +83,7 @@ for comparison (section 16).
 - **New in Week 3:**
   - the digital twin (`digital_twin/`) and strategy ranking (`strategies/`);
   - the War Room graph, the six tools and the governance layer;
-  - the unified UI, the benchmark, and tests (129 in total).
+  - the unified UI, the benchmark, and tests (142 in total).
 
 ## 6. Agent framework
 
@@ -91,7 +91,7 @@ for comparison (section 16).
 |---|---|
 | Agent goal | Autonomously investigate cascading incidents, evaluate remediation strategies on an infrastructure digital twin, and execute human-approved actions with independent recovery verification. |
 | Where people use it | The ChronoIQ War Room Streamlit app. |
-| Steps | Observe → Delegate (parallel investigation) → Analyze impact → Plan 2–4 strategies → Simulate on one snapshot → Compare → Human approval → Execute (if stale: Reassess → re-Plan → re-Simulate → fresh approval) → Verify all affected services → Resolve, report partial recovery, or escalate. |
+| Steps | Observe → Delegate (parallel investigation) → Analyze impact → **Verify the diagnosis** (atomic claims, material-fact coverage, corrections) → Plan 2–4 strategies → Simulate on one snapshot → Compare → Human approval → Execute (if stale: Reassess → re-Plan → re-Simulate → fresh approval) → Verify all affected services → Resolve, report partial recovery, or escalate. |
 | Tools | **Read-only:** `search_incident_evidence`, `inspect_infrastructure`, `retrieve_operational_runbook`, `verify_service_recovery`. **Non-mutating:** `simulate_remediation_strategy`. **State-changing:** `execute_approved_remediation`. |
 | Memory | Per incident thread, across sessions and restarts: evidence, findings, snapshots, strategies, simulations, approvals, tool history, receipts, verification and report. Kept until the user deletes local data. |
 | Never | Touch real infrastructure, run model-generated commands, change state without a matching human approval for the exact strategy and infrastructure version, execute a stale plan, or fabricate evidence, metrics, simulations or receipts. |
@@ -293,7 +293,110 @@ taxonomy is in `test_taxonomy.md`.
   agreement does not validate real-world prediction.
 - **No manual baseline** was measured.
 
-## 17. Iterations and learnings
+## 17. Improvements Driven by Week 2 Evaluator Feedback
+
+**The feedback.** The Week 2 project (ChronoIQ, Builder of the Week) received this note from the evaluator:
+> "Quite a thorough investigation of T5. All the documents were there and the answer still only hinted at the role of the
+> v2.4.1 retries. This looks like a good place to check the individual facts in the answer, especially what was known
+> before and after the correction."
+
+**What I inspected.** Read-only inspection of the submitted Week 2 artifacts: the T5 definition in
+`evaluation/benchmark_data.py`, the six T5 result rows in `data/evaluation/results.jsonl`, and the source documents.
+Question T5: *"Which information about the checkout incident only became available after the 10:45 rollback?"*
+
+**The limitation, located by pipeline stage:**
+
+| Stage | Finding |
+|---|---|
+| Retrieval | **Not the cause.** All six variants retrieved every expected document (recall 1.0, MRR 1.0); the postmortem DOC-024 ranked first |
+| Temporal reasoning | Correct: no leaked evidence; items known before 10:45 were correctly excluded |
+| Answer completeness and report generation | **The cause.** The answers named v2.4.1 but did not explain it |
+
+How each variant treated v2.4.1:
+- **Fast mode:** reduced it to a "primary/contributing split" and never named v2.4.1 (judge correctness 0.5).
+- **Default single-call mode:** "v2.4.1 as a contributing factor", with no mechanism. It did not connect the 11:30 correction ("retries were waiting on our own DB connections") or the 10:45 record ("v2.4.1 remains deployed") to that role.
+- **Full mode:** led with the wrong emphasis (correctness 0.5).
+
+The answers were *faithful* (Week 2 judged the default answer faithfulness 1.0) but not *complete*: nothing checked whether
+material retrieved evidence was actually addressed. Inspecting War Room surfaced a second, related loss: its evidence tool
+truncated each item to 400 characters, which cut the postmortem's analysis paragraph before any War Room agent could see it.
+
+**What the evidence actually supports** about v2.4.1. This is not forced to match the evaluator's wording; every point is checked against the source documents:
+
+| Point | Source | Kind of evidence |
+|---|---|---|
+| v2.4.1 added payment retries (3 attempts, 2 s backoff) | DOC-012, 10:00 | Release notes |
+| Connection hold time rose from 40 ms to 2.1 s after 10:00 | DOC-019, a backfill observed at 10:35 | Measurement |
+| The pool rollback recovered service **with v2.4.1 still deployed** | DOC-021/022 | Records |
+| The 11:30 correction re-attributed the 10:25 "gateway down" retries/timeouts to the team's own DB connections | DOC-023, which formally supersedes DOC-016 | Human statement |
+| v2.4.1 was a contributing factor, making saturation hit at 10:12 instead of the evening peak | DOC-024 | Postmortem analysis |
+
+The recovery with v2.4.1 still deployed shows it was not sufficient alone. The postmortem's causal attribution is
+analysis, and no measurement isolates v2.4.1's share.
+
+**What I changed** (`verification/diagnosis.py`, integrated into the War Room graph before strategy generation):
+1. **Material findings.** An independent model (DeepSeek, with Gemini as fallback; never the answer writer) sees *only the
+   question and the evidence* and lists what a complete answer must address. Benchmark expected answers are never shown
+   to any agent.
+2. **Atomic claims.** The verifier splits the answer into claims. For each claim it records the classification, the cited
+   and supporting/contradicting evidence, event and observation times, the cutoff, and the status: supported, partially
+   supported, contradicted, insufficient evidence, superseded, or temporally unavailable. It judges each claim against the
+   *passage text*.
+3. **Deterministic rules.** Code checks citation ids. A supported verdict with no passage that actually supports the claim
+   becomes "insufficient evidence", so a valid citation is not proof. Evidence observed after the cutoff makes a claim
+   temporally unavailable. A claim resting only on a document that a later in-scope document formally supersedes becomes
+   superseded, and the original stays visible.
+4. **Coverage separate from faithfulness.** Each material finding is rated addressed, mentioned without significance,
+   misinterpreted, or omitted. Naming an item without its mechanism counts as *mentioned without significance*.
+5. **Bounded revision.** At most one revision round, then re-verification, with a before / correction / what changed /
+   what remains uncertain explanation when a correction is in scope.
+6. **Control flow.** The order is: investigation → **verified diagnosis** → strategies → simulation → approval →
+   execution → verification.
+   - An unresolved diagnosis withholds the recommendation; a human may still choose a strategy explicitly.
+   - Strategies record which claims they depend on. A strategy that depends on a superseded or contradicted claim, or
+     cites corrected evidence, is ineligible.
+   - When new evidence becomes observable before execution, the approved plan is refused. The diagnosis is then
+     re-verified at the new cutoff, dependent strategies are invalidated, and the plan is re-simulated and needs fresh
+     approval. The earlier diagnosis is kept as history.
+
+**Regression tests** (`tests/test_claim_verification.py`, 12 tests, no network):
+- a valid citation is not proof;
+- unknown citations are rejected;
+- evidence after the cutoff makes a claim temporally unavailable;
+- a claim is superseded after the correction, but the contemporaneous belief is kept before it, with correction
+  availability tested at both historical cutoffs;
+- a faithful but incomplete answer is not verified;
+- revision is bounded and history is preserved;
+- the material analyst never sees the answer or the benchmark key;
+- the diagnosis is verified before any strategy;
+- an unresolved diagnosis restricts the recommendation;
+- full correction-driven replanning through the graph.
+
+**Before-and-after results.** `evaluation/feedback_benchmark.py` compares the *original submitted Week 2 T5 answer*
+with the verified and revised answer. Both use the identical evidence context, rebuilt from the saved evidence ids. It also
+runs historical cutoffs before (11:00) and after (11:45) the 11:30 correction, and a live War Room replanning run. A third
+model family acts as judge, and its v2.4.1 rubric comes from the documents above.
+
+**Status: the live regression evaluation has not been executed yet.** The OpenRouter account ran out of credit (HTTP 402)
+before the run. The issue is therefore **not claimed as resolved**.
+
+Only these observations exist so far, from a development trial (not a result):
+- On the original T5 answer, the material-findings analyst independently listed v2.4.1's mechanism.
+- After tightening the coverage rule, a verifier model rated the original answer's v2.4.1 mention as *mentioned without
+  significance*.
+- The correction DOC-023 → DOC-016 was identified deterministically.
+- The 12 regression tests pass.
+
+**Effect on remediation decisions.**
+- An investigation conclusion now has to survive claim-level verification before it can drive a strategy.
+- In the early-investigation scenario, the 10:25 "gateway down" claim supports payment-side strategies (for example a
+  payment restart or failover). Once the 10:35 probe and the 11:30 correction are observable, those claims are
+  contradicted or superseded, so any strategy that depends on them loses eligibility and the War Room re-plans around
+  the database pool.
+- Explaining v2.4.1 proportionately also matters for remediation: a contributing factor that stays deployed (the retry
+  storm in `checkout-pool-retry-storm`) is why restoring the pool can leave checkout only *partially* recovered.
+
+## 18. Iterations and learnings
 
 The full log is in `docs/week3/implementation_log.md`. Key War Room iterations:
 - **Runbook mismatch.** A stopword match and a top-3 cut-off picked the wrong runbook.
@@ -311,7 +414,7 @@ The full log is in `docs/week3/implementation_log.md`. Key War Room iterations:
 4. Simulators that share an engine with execution check consistency, not reality.
 5. Read *why* a run ended, not just whether it passed.
 
-## 18. How Claude Code was used
+## 19. How Claude Code was used
 
 The project was built with **Claude Code** (Anthropic's AI coding agent) in VS Code, working in the repository and
 terminal. The owner set scope and constraints, chose the use case, supplied credentials and reviewed results. Claude
@@ -319,12 +422,12 @@ Code drafted and changed code and documentation:
 - the twin, ranking, graph, tools, UI and benchmark;
 - checking the installed library APIs before use;
 - running the tests, live runs and the benchmark;
-- debugging (section 17);
+- debugging (section 18);
 - rendering the diagrams.
 
 Commits are authored by the owner, and the prompts used are in Appendix B.
 
-## 19. Limitations and future work
+## 20. Limitations and future work
 
 **Limitations:**
 - Synthetic twin with 8 services and 6 scenarios. The rules are hand-written.
@@ -345,7 +448,7 @@ Commits are authored by the owner, and the prompts used are in Appendix B.
 - A timed manual baseline with several responders.
 - Once the Nebius key arrives: run the Risk & Critic agent on Nebius and run the cross-provider critic evaluation (`python -m scripts.nebius_check`).
 
-## 20. Local setup
+## 21. Local setup
 
 See the README: create a Python 3.11 venv, `pip install -r requirements.txt`, set the keys in `.env`, then run:
 - `python -m scripts.ingest`

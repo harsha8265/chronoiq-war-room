@@ -65,6 +65,31 @@
 
 `rejected` means no action was executed.
 
+## Verified diagnosis (before any strategy)
+
+`n_verify_diagnosis` runs `verification/diagnosis.py` on the investigation answer, at the incident's knowledge cutoff, in
+four steps:
+1. **Material findings** come from the question and evidence only.
+2. **Atomic claims** are verified against passage text by an independent model.
+3. **Deterministic checks** apply: citation ids, temporal eligibility, and formal supersession from document metadata.
+4. **Bounded revision:** at most one round.
+
+The resulting `diagnosis` (status, claims, findings, coverage, corrections and version) is what the strategist plans
+from. Two rules then apply:
+- **Dependencies:** strategies record `depends_on_claims`. A dependency on a superseded or contradicted claim, or on
+  corrected evidence, is a violation.
+- **Restriction:** if the diagnosis is not verified, the recommendation is withheld (`comparison.restricted`), and a human
+  may only choose a strategy explicitly.
+
+**New evidence before execution:** `advance_knowledge` moves the cutoff forward. The execution node refuses the approved
+plan (the approval records the diagnosis version), and `n_reassess` then:
+1. re-runs the investigation at the new cutoff;
+2. re-verifies the diagnosis;
+3. lists affected claims and dependent strategies;
+4. keeps the previous diagnosis in `diagnosis_history`.
+
+The plan is then re-planned and re-simulated, and needs fresh approval.
+
 ## Model providers
 
 `agents/providers.py` maps each agent role to an ordered route of `provider:model` targets.

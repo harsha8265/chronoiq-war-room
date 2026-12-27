@@ -109,8 +109,9 @@ def _evidence(sim, ctx, question: str):
     r = investigate(question, st["incident_id"], to_ts(st["now"]), mode="single")
     rep = r["report"]
     hyps = r["assessment"].hypotheses if r.get("assessment") else []
-    ev = [{"label": e.label, "source": f"{e.source_type} {e.source_id}", "doc_id": e.doc_id, "text": e.text[:400],
-           "observed_ts": e.observed_ts, "methods": e.methods} for e in r["evidence"]]
+    # full chunk text and both timestamps: truncating to 400 chars hid e.g. the postmortem's causal analysis downstream
+    ev = [{"label": e.label, "source": f"{e.source_type} {e.source_id}", "doc_id": e.doc_id, "text": e.text[:2000],
+           "event_ts": e.event_ts, "observed_ts": e.observed_ts, "methods": e.methods} for e in r["evidence"]]
     data = {"observation_cutoff": st["now"], "evidence_count": len(ev), "evidence": ev, "answer": rep.answer,
             "abstain": rep.abstain,
             "hypotheses": [{"id": h.hypothesis_id, "statement": h.statement, "status": h.status,

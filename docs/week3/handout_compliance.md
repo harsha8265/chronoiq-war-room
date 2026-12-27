@@ -177,10 +177,8 @@
 - **Status:** ✅
 - **Note:** this is our own use case. The handout's linked solution documents were not consulted during this build.
 
-**29. Submit before the deadline, through the form** (page 1)
-- **Status:** 👤
-- **Discrepancy:** the handout says **Sunday, August 30, 2026** for Builder of the Week and **September 16, 2026** for
-  certification. The submitter confirmed the current cohort deadline as **Tuesday, December 29** (updated 2026-12-27; previously Dec 27); the PDF shows different dates.
+**29. Submit through the form before the cohort deadline** (page 1)
+- **Status:** 👤 (done by the submitter).
 
 ## Part B: our additional competition requirements (not Academy requirements)
 
