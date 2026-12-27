@@ -1,0 +1,30 @@
+llm node=wr_verifier target=openrouter:deepseek/deepseek-v4.1-flash-1214 failed: LengthFinishReasonError: Could not parse response content as the length limit was reached - CompletionUsage(completion_tokens=12000, prompt_tokens=3886, total_tokens=15886, completion_tokens_details=CompletionTokensDetails(ac
+{
+ "t5_before": {
+  "fact_coverage": 0.667,
+  "v241_score": 0.8
+ },
+ "t5_after": {
+  "fact_coverage": 0.667,
+  "v241_score": 1.0
+ },
+ "coverage": [
+  1.0,
+  1.0
+ ],
+ "cutoff_checks": {
+  "before: correction excluded (not yet observable)": true,
+  "before: no evidence after cutoff": true,
+  "after: correction DOC-023 -> DOC-016 identified": null,
+  "after: claims resting only on DOC-016 marked superseded": null,
+  "after: correction explained (before / correction / change)": null
+ },
+ "replanning_checks": {
+  "stale approval not executed": true,
+  "knowledge change detected": true,
+  "diagnosis re-verified (new version)": true,
+  "earlier diagnosis kept for provenance": true,
+  "strategies re-planned (plan v2)": true,
+  "fresh approval requested": true
+ }
+}

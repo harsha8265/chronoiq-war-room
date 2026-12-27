@@ -55,3 +55,10 @@
     - **Coverage leniency:** the verifier initially rated the original "contributing factor" mention as *addressed*. I tightened "addressed" to require the mechanism.
     - **Speed and agreement:** DeepSeek V4.1 Flash took 27 s; Gemini had taken 46 s in the earlier (pre-tightening) run, so the two are not compared on strictness. Two verifier models disagreed on coverage (DeepSeek 0.50, Qwen 0.83 on the same answer), which is recorded as verifier variance.
     - **Credits:** the OpenRouter account ran out of credit (HTTP 402) before the regression benchmark could run.
+32. **Feedback regression run** (`evaluation/feedback_benchmark.py`, one live run).
+    - **v2.4.1 rubric:** 4/5 → 5/5. The mechanism was the missing item.
+    - **Expected facts:** 2/3 → 2/3.
+    - **Live replanning:** all 6 checks passed.
+    - **Coverage:** the check missed the gap in this run. The revision was triggered by the deterministic correction rule.
+    - **Historical cutoffs:** at 11:45 live retrieval did not return the correction. A second, more direct question was added after that failure, and it failed the same way. Both are reported.
+    - **Verdict:** partially addressed.

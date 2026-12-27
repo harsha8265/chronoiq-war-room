@@ -377,15 +377,41 @@ with the verified and revised answer. Both use the identical evidence context, r
 runs historical cutoffs before (11:00) and after (11:45) the 11:30 correction, and a live War Room replanning run. A third
 model family acts as judge, and its v2.4.1 rubric comes from the documents above.
 
-**Status: the live regression evaluation has not been executed yet.** The OpenRouter account ran out of credit (HTTP 402)
-before the run. The issue is therefore **not claimed as resolved**.
+**Measured results** (one live run; full tables in `docs/week3/feedback_evaluation.md`). Models: verifier DeepSeek
+V4.1 Flash, reviser Claude Sonnet 5.5, judge GPT-6.1 Terra.
 
-Only these observations exist so far, from a development trial (not a result):
-- On the original T5 answer, the material-findings analyst independently listed v2.4.1's mechanism.
-- After tightening the coverage rule, a verifier model rated the original answer's v2.4.1 mention as *mentioned without
-  significance*.
-- The correction DOC-023 → DOC-016 was identified deterministically.
-- The 12 regression tests pass.
+| T5 metric | original Week 2 answer | after verification + revision |
+|---|---|---|
+| v2.4.1 role rubric (5 evidence-derived items) | 4/5 | **5/5** |
+| v2.4.1 role stated proportionately | yes | yes |
+| Expected T5 facts conveyed | 2/3 | 2/3 |
+| Claim-level faithfulness | 100% | 100% |
+| Temporal claim accuracy (deterministic) | 75% | 100% |
+| Atomic claim accuracy (agreement with judge) | 100% (9 claims) | 94% (18 claims) |
+
+**What the results show, honestly:**
+- **The specific gap the evaluator named improved.** The original answer called v2.4.1 a contributing factor without the
+  mechanism. The revised answer explains the mechanism (retries held orders-db connections; hold time rose from 40 ms to
+  2.1 s), links it to the 11:30 correction and to recovery with v2.4.1 still deployed, and states its limits: "not
+  isolated by a measurement, so its size is unconfirmed".
+- **Not fixed:** neither answer explicitly says "PayFlow was not down" (both say the claim was withdrawn), so
+  expected-fact coverage stayed at 2/3.
+- **The material-coverage check did not catch the gap in this run.** It rated the original answer fully covered. The
+  revision was triggered by the deterministic correction rule (DOC-023 supersedes DOC-016, which was detected
+  correctly). An earlier trial with the same model rated the same answer 50% covered, so coverage detection is **not yet
+  reliable**.
+- **Historical cutoffs:** at 11:00 the correction was correctly unavailable, with no late evidence. At 11:45 live
+  retrieval did not return the 10:25 claim, the 10:35 probe or the 11:30 correction for either of two questions; the
+  second question was added after the first failed. Without the reranker, short chat messages ranked too low.
+  **Live correction identification at historical cutoffs is therefore not demonstrated**, and retrieval *is* a cause in
+  that setting. The logic is covered by deterministic tests.
+- **Live correction-driven replanning:** all 6 mechanical checks passed (stale approval refused; diagnosis re-verified
+  and the old one kept; re-planned to v2; fresh approval requested). But the early diagnosis had already treated the
+  gateway claim as unverified, so no strategy depended on it and none needed invalidating live. Wall time was 292 s:
+  verification adds latency.
+- **Verdict:** the issue the evaluator raised is **partially addressed**. The v2.4.1 role is now explained explicitly
+  and proportionately on the same evidence. Completeness detection and retrieval of corrections at historical cutoffs
+  still need work. One run per case: indicative, not statistical.
 
 **Effect on remediation decisions.**
 - An investigation conclusion now has to survive claim-level verification before it can drive a strategy.
