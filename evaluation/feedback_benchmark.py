@@ -192,6 +192,30 @@ def part_b(usage) -> dict:
     return out
 
 
+def part_r(usage, n: int = 3) -> dict:
+    """Reliability of the completeness check: n independent full checks of the ORIGINAL T5 answer. Records coverage,
+    whether the v2.4.1-mechanism gap is flagged (a gap whose text or missing specifics mention hold time / held
+    connections), judge disagreements and specifics-gate downgrades."""
+    from agents.llm import structured
+    from verification.diagnosis import verify_answer
+    row = load_original()
+    ev = evidence_from_docs(row["evidence_doc_ids"])
+    runs = []
+    for _ in range(n):
+        r = verify_answer(T5_Q, row["answer"], ev, None, structured, usage)
+        mech = [g for g in r["gaps"] if re.search(r"hold time|held .*connection|holding .*connection|connection hold",
+                                                  (g["finding"] + " " + " ".join(g.get("missing_specifics", []))).lower())]
+        runs.append({"coverage": r["coverage"], "gaps": [(g["status"], g["finding"][:140], g.get("missing_specifics")) for g in r["gaps"]],
+                     "mechanism_gap_flagged": bool(mech),
+                     "judge_disagreements": sum(len({v for v in f.get("votes", {}).values() if v}) > 1 for f in r["findings"]),
+                     "gate_downgrades": sum(bool(f.get("missing_specifics")) and f["status"] == "mentioned_without_significance"
+                                            for f in r["findings"]),
+                     "findings": len(r["findings"])})
+    covs = [x["coverage"] for x in runs]
+    return {"runs": runs, "coverage_values": covs, "mechanism_gap_flagged": f"{sum(x['mechanism_gap_flagged'] for x in runs)}/{n}",
+            "any_gap_flagged": f"{sum(bool(x['gaps']) for x in runs)}/{n}"}
+
+
 def part_c() -> dict:
     """Live correction-driven replanning in the War Room: investigate at 10:28 (gateway theory current), let new evidence
     become observable (10:41: PayFlow probe healthy at 10:35, config change found at 10:40), approve the OLD plan, and
@@ -253,6 +277,14 @@ def write_report(res: dict) -> None:
                      f"{a['judge']['v241_items'][i] if i < len(a['judge']['v241_items']) else '?'}")
     lines += ["", "**Coverage gaps the verifier found in the original answer:**", ""] + [f"- {g}" for g in b["gaps"] or ["none"]]
     lines += ["", f"**Revised answer** (status `{a['status']}`, {a['revisions']} revision, {a['seconds']} s):", "", "> " + a["answer"].replace("\n", "\n> ")]
+    R = res.get("reliability")
+    if R:
+        lines += ["", "## R. Reliability of the completeness check (original T5 answer, independent repeats)", "",
+                  "| run | coverage | v2.4.1 mechanism gap flagged | judge disagreements | specifics-gate downgrades |",
+                  "|---|---|---|---|---|"]
+        lines += [f"| {i + 1} | {pct(x['coverage'])} | {x['mechanism_gap_flagged']} | {x['judge_disagreements']} | {x['gate_downgrades']} |"
+                  for i, x in enumerate(R["runs"])]
+        lines += ["", f"Mechanism gap flagged in {R['mechanism_gap_flagged']} runs; any gap flagged in {R['any_gap_flagged']}."]
     lines += ["", "## B. Historical cutoffs around the 11:30 correction (live retrieval)", "", "| check | result |", "|---|---|"]
     lines += [f"| {k} | {v} |" for k, v in B["checks"].items()]
     for k in ("before_correction", "after_correction"):
@@ -280,7 +312,16 @@ def main() -> None:
     from agents.llm import Usage
     from agents.providers import route
     u = Usage()
-    res = {"run_at": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "t5": part_a(u), "cutoffs": part_b(u)}
+    if os.getenv("FEEDBACK_ONLY_C") == "1":                  # re-run only the War Room replanning part
+        prev = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
+        prev["replanning"] = part_c()
+        prev["replanning_rerun_at"] = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        (OUT / "results.json").write_text(json.dumps(prev, indent=1, default=str), encoding="utf-8")
+        write_report(prev)
+        print(json.dumps(prev["replanning"]["checks"], indent=1), prev["replanning"]["second"]["diagnosis"])
+        return
+    res = {"run_at": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "reliability": part_r(u), "t5": part_a(u),
+           "cutoffs": part_b(u)}
     if os.getenv("FEEDBACK_SKIP_WAR_ROOM") != "1":
         res["replanning"] = part_c()
     res["models"] = {"verifier": str(route("wr_verifier")[0]), "reviser": str(route("wr_revise")[0]),
@@ -289,7 +330,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "results.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
     write_report(res)
-    print(json.dumps({"t5_before": {k: res["t5"]["before"]["judge"][k] for k in ("fact_coverage", "v241_score")},
+    print(json.dumps({"reliability": {k: res["reliability"][k] for k in ("coverage_values", "mechanism_gap_flagged", "any_gap_flagged")},
+                      "t5_before": {k: res["t5"]["before"]["judge"][k] for k in ("fact_coverage", "v241_score")},
                       "t5_after": {k: res["t5"]["after"]["judge"][k] for k in ("fact_coverage", "v241_score")},
                       "coverage": (res["t5"]["before"]["coverage"], res["t5"]["after"]["coverage"]),
                       "cutoff_checks": res["cutoffs"]["checks"],

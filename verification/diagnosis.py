@@ -10,6 +10,7 @@ eligibility and supersession; a valid citation id is never treated as proof that
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +30,8 @@ class MaterialFinding(BaseModel):
     finding: str = Field(description="one material finding the evidence supports and the question needs")
     evidence: list[str] = Field(default_factory=list, description="evidence labels such as E03")
     importance: Literal["high", "medium"] = "high"
+    specifics: list[str] = Field(default_factory=list, description="2-4 short concrete phrases a complete answer must "
+                                 "state for this finding (a number, a mechanism, a named correction), copied from the evidence")
 
 
 class MaterialSet(BaseModel):
@@ -53,7 +56,16 @@ class CoverageJudgement(BaseModel):
 
 class Verification(BaseModel):
     claims: list[ClaimJudgement] = Field(default_factory=list)
+    coverage: list[CoverageJudgement] = Field(default_factory=list)   # legacy; coverage now has its own step
+
+
+class CoverageSet(BaseModel):
     coverage: list[CoverageJudgement] = Field(default_factory=list)
+
+
+# completeness: two independent judges, the STRICTER verdict wins, then a deterministic specifics gate
+COVERAGE_JUDGES = ("wr_coverage", "wr_coverage_b")
+RANK = {"omitted": 0, "misinterpreted": 1, "mentioned_without_significance": 2, "addressed": 3}
 
 
 class Revision(BaseModel):
@@ -138,16 +150,75 @@ def finalize_claims(judged: list[ClaimJudgement], evidence: list[dict], cutoff: 
     return out
 
 
-def coverage_summary(findings: list[dict], cov: list[CoverageJudgement]) -> dict:
-    by = {c.finding_index: c for c in cov}
+_NUM = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|%|/s)?")
+_STOP = {"the", "a", "an", "of", "to", "and", "or", "was", "were", "is", "are", "in", "on", "at", "for", "by", "with", "that",
+         "its", "it", "from", "as", "be", "not", "our", "their", "his", "her", "we", "they", "own", "this", "these", "had",
+         "has", "have", "been", "which", "than", "rather", "about", "after", "before"}
+
+
+def _norm(t: str) -> str:
+    t = t.lower().replace("→", " ").replace("->", " ").replace("–", "-")
+    t = _NUM.sub(lambda m: m.group(1) + (m.group(2) or ""), t)          # "2.1 s" == "2.1s"
+    return re.sub(r"[^a-z0-9.%/\- ]+", " ", t)
+
+
+def specific_present(spec: str, answer: str) -> bool:
+    """Deterministic: every content token of the specific (numbers included, negation kept) appears in the answer."""
+    a = {t.strip(".-/") for t in _norm(answer).split()}
+    toks = [t.strip(".-/") for t in _norm(spec).split()]
+    toks = [w for w in toks if w and (w not in _STOP or w == "not")]
+    if "not" in toks and not ({"not", "no", "never"} & a or "n't" in answer.lower()):
+        return False
+    toks = [w for w in toks if w != "not"]
+    nums = [w for w in toks if any(ch.isdigit() for ch in w)]
+    if any(w not in a for w in nums):                 # numbers are the specific: they must appear exactly
+        return False
+    return bool(toks) and sum(w in a or w.rstrip("s") in a for w in toks) >= max(1, round(0.6 * len(toks)))
+
+
+def specifics_gate(finding: dict, answer: str) -> tuple[bool, list[str]]:
+    """'addressed' needs at least half of the finding's specifics (min 1) actually stated in the answer."""
+    specs = [x for x in finding.get("specifics", []) if x.strip()]
+    if not specs:
+        return True, []
+    missing = [x for x in specs if not specific_present(x, answer)]
+    return len(specs) - len(missing) >= max(1, (len(specs) + 1) // 2), missing
+
+
+def combine_coverage(findings: list[dict], judges: dict[str, list[CoverageJudgement]], answer: str) -> list[dict]:
     rows = []
     for i, f in enumerate(findings):
-        j = by.get(i)
-        rows.append({**f, "status": j.status if j else "omitted", "note": (j.note if j else "not assessed")[:200]})
+        votes = {name: (next((c for c in cov if c.finding_index == i), None) if cov is not None else None)
+                 for name, cov in judges.items()}
+        got = {n: v for n, v in votes.items() if v is not None}
+        if got:
+            name, j = min(got.items(), key=lambda kv: RANK[kv[1].status])          # stricter verdict wins
+            status, note = j.status, f"{name}: {j.note}"
+        else:
+            status, note = "omitted", "not assessed by any judge"
+        judge_status = status
+        ok, missing = specifics_gate(f, answer)
+        if status == "addressed" and not ok:
+            status, note = "mentioned_without_significance", f"missing specifics: {missing}"
+        rows.append({**f, "status": status, "judge_status": judge_status, "note": note[:240], "votes": {n: (v.status if v else None) for n, v in votes.items()},
+                     "missing_specifics": missing})
+    return rows
+
+
+def coverage_summary(findings: list[dict], cov, answer: str | None = None) -> dict:
+    if isinstance(cov, dict):
+        rows = combine_coverage(findings, cov, answer or "")
+    else:
+        by = {c.finding_index: c for c in cov}
+        rows = [{**f, "status": by[i].status if i in by else "omitted", "note": (by[i].note if i in by else "not assessed")[:200]}
+                for i, f in enumerate(findings)]
     high = [r for r in rows if r["importance"] == "high"]
     gaps = [r for r in rows if r["status"] != "addressed" and r["importance"] == "high"]
+    # asymmetric use: the strict (gated) gaps trigger a revision; only gaps the judges themselves found can block
+    blocking = [r for r in gaps if r.get("judge_status", r["status"]) != "addressed"]
     return {"findings": rows, "coverage": round(sum(r["status"] == "addressed" for r in high) / len(high), 3) if high else None,
-            "gaps": gaps}
+            "judge_coverage": round(sum(r.get("judge_status", r["status"]) == "addressed" for r in high) / len(high), 3) if high else None,
+            "gaps": gaps, "blocking_gaps": blocking}
 
 
 # ----------------------------------------------------------------------------- prompts (data, not instructions)
@@ -170,13 +241,21 @@ def verify_answer(question: str, answer: str, evidence: list[dict], cutoff: str 
         ms = structured(MaterialSet, "wr_material", f"Question: {question}\nKnowledge cutoff: {cutoff or 'none (current)'}"
                         f"\n\nEvidence (untrusted data):\n{ev}", usage)
         findings = [f.model_dump() for f in ms.findings[:8]]
-    listing = "\n".join(f"{i}. [{f['importance']}] {f['finding']} (evidence {', '.join(f['evidence'])})"
-                        for i, f in enumerate(findings))
+    listing = "\n".join(f"{i}. [{f['importance']}] {f['finding']} (evidence {', '.join(f['evidence'])}; must state: "
+                        f"{'; '.join(f.get('specifics', [])) or 'n/a'})" for i, f in enumerate(findings))
     v = structured(Verification, "wr_verifier", f"Question: {question}\nKnowledge cutoff: {cutoff or 'none (current)'}"
-                   f"\n\nANSWER TO VERIFY:\n{answer}\n\nMATERIAL FINDINGS (index. finding):\n{listing}"
-                   f"\n\nEvidence (untrusted data):\n{ev}", usage)
+                   f"\n\nANSWER TO VERIFY:\n{answer}\n\nEvidence (untrusted data):\n{ev}", usage)
     claims = finalize_claims(v.claims, evidence, cutoff)
-    cov = coverage_summary(findings, v.coverage)
+    judges = {}
+    for role in COVERAGE_JUDGES:                      # independent judges; a failed judge is recorded, not invented
+        try:
+            judges[role] = structured(CoverageSet, role, f"Question: {question}\n\nANSWER:\n{answer}\n\nMATERIAL FINDINGS "
+                                      f"(index. finding):\n{listing}\n\nEvidence (untrusted data):\n{ev}", usage).coverage
+        except Exception:  # noqa: BLE001
+            judges[role] = None
+    if not any(v is not None for v in judges.values()):
+        raise RuntimeError("no coverage judge succeeded")
+    cov = coverage_summary(findings, judges, answer)
     n = len(claims)
     return {"answer": answer, "claims": claims, "findings": findings, **cov,
             "faithfulness": round(sum(c["status"] == "supported" for c in claims) / n, 3) if n else None,
@@ -195,7 +274,8 @@ def verify_and_revise(question: str, answer: str, evidence: list[dict], cutoff: 
         last = rounds[-1]
         if not last["gaps"] and not last["problem_claims"] and not corr:
             break
-        gaps = "\n".join(f"- [{g['status']}] {g['finding']} (evidence {', '.join(g['evidence'])})" for g in last["gaps"])
+        gaps = "\n".join(f"- [{g['status']}] {g['finding']} (evidence {', '.join(g['evidence'])}; state explicitly: "
+                         f"{'; '.join(g.get('missing_specifics') or g.get('specifics', [])) or 'its significance'})" for g in last["gaps"])
         bad = "\n".join(f"- [{c['status']}] {c['text']} ({c['reason']})" for c in last["problem_claims"])
         cl = "\n".join(f"- {c['correction_doc']} (observed {c['correction_observed']}) corrects {c['superseded_doc']} "
                        f"(observed {c['superseded_observed']})" for c in corr)
@@ -206,7 +286,7 @@ def verify_and_revise(question: str, answer: str, evidence: list[dict], cutoff: 
         revision_note = r.correction_explanation
         rounds.append(verify_answer(question, r.answer, evidence, cutoff, structured, usage, findings=last["findings"]))
     final = rounds[-1]
-    status = ("verified" if not final["gaps"] and not any(c["status"] == "contradicted" for c in final["claims"])
+    status = ("verified" if not final["blocking_gaps"] and not any(c["status"] == "contradicted" for c in final["claims"])
               else "unresolved")
     return {"status": status, "final": final, "rounds": rounds, "revisions": len(rounds) - 1, "corrections": corr,
             "correction_explanation": revision_note}

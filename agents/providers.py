@@ -58,6 +58,7 @@ def _defaults() -> dict[str, str]:
     critic = os.getenv("OPENROUTER_CRITIC_MODEL", DEFAULT_CRITIC_MODEL)
     nebius_critic = os.getenv("NEBIUS_CRITIC_MODEL", "")
     verifier = os.getenv("OPENROUTER_VERIFIER_MODEL", DEFAULT_VERIFIER_MODEL)    # independent family, fast and low cost
+    third = os.getenv("OPENROUTER_COVERAGE_FALLBACK_MODEL", "qwen/qwen4-max")
     return {
         "wr_commander": f"openrouter:{fast}",
         "wr_strategist": f"openrouter:{main},openrouter:{fast}",
@@ -68,6 +69,9 @@ def _defaults() -> dict[str, str]:
         "wr_verifier": (f"nebius:{nebius_critic}," if nebius_critic else "") + f"openrouter:{verifier},openrouter:{critic}",
         "wr_material": (f"nebius:{nebius_critic}," if nebius_critic else "") + f"openrouter:{verifier},openrouter:{critic}",
         "wr_revise": f"openrouter:{main},openrouter:{fast}",
+        # completeness: two judges from different families; the stricter verdict wins (verification/diagnosis.py)
+        "wr_coverage": f"openrouter:{verifier},openrouter:{third}",
+        "wr_coverage_b": f"openrouter:{critic},openrouter:{third}",
     }
 
 

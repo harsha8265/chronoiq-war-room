@@ -432,7 +432,8 @@ def _diagnose(s, usage) -> dict:
             v = DX.verify_and_revise(inv.get("question") or s["title"], ev.get("answer", ""), items, s["now"], structured, usage)
             f = v["final"]
             diag = {**base, "status": v["status"], "answer": f["answer"], "claims": f["claims"], "findings": f["findings"],
-                    "gaps": f["gaps"], "coverage": f["coverage"], "faithfulness": f["faithfulness"],
+                    "gaps": f["gaps"], "blocking_gaps": f["blocking_gaps"], "coverage": f["coverage"],
+                    "judge_coverage": f["judge_coverage"], "faithfulness": f["faithfulness"],
                     "corrections": v["corrections"], "correction_explanation": v["correction_explanation"],
                     "revisions": v["revisions"], "rounds": [{k: r[k] for k in ("coverage", "faithfulness")} | {"gaps": len(r["gaps"])}
                                                            for r in v["rounds"]]}
@@ -585,7 +586,7 @@ def n_compare(s) -> dict:
     diag = s.get("diagnosis") or {}
     if diag and diag.get("status") != "verified" and comp["recommended"]:
         comp["restricted"] = (f"diagnosis {diag['status']}: no recommendation is made; "
-                              + ("; ".join(g["finding"][:100] for g in diag.get("gaps", [])) or diag.get("reason") or
+                              + ("; ".join(g["finding"][:100] for g in diag.get("blocking_gaps", [])) or diag.get("reason") or
                                  "material facts unresolved")[:300])
         comp["withheld_recommendation"], comp["recommended"] = comp["recommended"], None
     _audit(s, "ranking", "compare", {"recommended": comp["recommended"], "criteria": comp["criteria"],

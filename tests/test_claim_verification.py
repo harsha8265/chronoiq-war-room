@@ -73,9 +73,12 @@ class Scripted:
         if role == "wr_material":
             return DX.MaterialSet(findings=[DX.MaterialFinding(finding="v2.4.1 retries held DB connections", evidence=["E03"])])
         if role == "wr_verifier":
-            c, cov = self.rounds[min(self.n, len(self.rounds) - 1)]
+            c, _ = self.rounds[min(self.n, len(self.rounds) - 1)]
             self.n += 1
-            return DX.Verification(claims=c, coverage=[CV(finding_index=0, status=cov)])
+            return DX.Verification(claims=c)
+        if role in DX.COVERAGE_JUDGES:
+            _, cov = self.rounds[min(self.n - 1, len(self.rounds) - 1)]
+            return DX.CoverageSet(coverage=[CV(finding_index=0, status=cov)])
         if role == "wr_revise":
             return DX.Revision(answer="revised answer", correction_explanation="before ... after ...")
         raise AssertionError(role)
@@ -135,8 +138,10 @@ class DiagLLM(FakeLLM):
         if role == "wr_verifier":
             self.calls.append(role)
             return DX.Verification(claims=[claim("PayFlow gateway down"),
-                                           claim("pool cut to 20", cited=("E03",), supporting=("E03",))],
-                                   coverage=[CV(finding_index=0, status=self.coverage)])
+                                           claim("pool cut to 20", cited=("E03",), supporting=("E03",))])
+        if role in DX.COVERAGE_JUDGES:
+            self.calls.append(role)
+            return DX.CoverageSet(coverage=[CV(finding_index=0, status=self.coverage)])
         if role == "wr_revise":
             self.calls.append(role)
             return DX.Revision(answer="revised", correction_explanation="before: gateway; after: own DB connections")
@@ -193,3 +198,63 @@ def test_correction_driven_replanning(wrd):
     assert not pay2["eligible"] and any("superseded" in v for v in pay2["violations"])
     s = WR.resume(s["thread_id"], "approve", "S2.1")
     assert s["status"] == "resolved" and len(get_simulator().receipts()) == 1
+
+
+# ----------------------------------------------------------------------------- completeness reliability
+F_MECH = {"finding": "v2.4.1 retries held connections", "evidence": ["E01"], "importance": "high",
+          "specifics": ["hold time rose from 40ms to 2.1s", "retries held orders-db connections"]}
+
+
+def test_stricter_judge_verdict_wins():
+    rows = DX.combine_coverage([F_MECH], {"wr_coverage": [CV(finding_index=0, status="addressed")],
+                                          "wr_coverage_b": [CV(finding_index=0, status="mentioned_without_significance")]},
+                               "hold time rose from 40 ms to 2.1 s because retries held orders-db connections")
+    assert rows[0]["status"] == "mentioned_without_significance"
+    assert rows[0]["votes"] == {"wr_coverage": "addressed", "wr_coverage_b": "mentioned_without_significance"}
+
+
+def test_specifics_gate_downgrades_a_vague_addressed_verdict():
+    both = {"wr_coverage": [CV(finding_index=0, status="addressed")], "wr_coverage_b": [CV(finding_index=0, status="addressed")]}
+    vague = DX.combine_coverage([F_MECH], both, "v2.4.1 was a contributing factor [E01]")
+    assert vague[0]["status"] == "mentioned_without_significance" and len(vague[0]["missing_specifics"]) == 2
+    full = DX.combine_coverage([F_MECH], both, "Median hold time rose from 40 ms to 2.1 s: v2.4.1 retries held orders-db "
+                                               "connections while waiting [E01]")
+    assert full[0]["status"] == "addressed" and full[0]["missing_specifics"] == []
+
+
+def test_specific_matching_is_number_and_negation_aware():
+    assert DX.specific_present("PayFlow was not down", "She said PayFlow was NOT down.")
+    assert not DX.specific_present("PayFlow was not down", "She said PayFlow was down.")
+    assert DX.specific_present("hold time rose to 2.1s", "the hold time rose to 2.1 s")
+    assert not DX.specific_present("hold time rose to 2.1s", "the hold time rose")
+
+
+def test_one_failed_coverage_judge_is_tolerated_and_none_is_not():
+    class OneJudge(Scripted):
+        def __call__(self, schema, role, user, usage=None, fast=False):
+            if role == "wr_coverage_b":
+                raise RuntimeError("judge down")
+            return super().__call__(schema, role, user, usage, fast)
+    r = DX.verify_answer("q", "answer", [POOL], None, OneJudge([([], "omitted")]))
+    assert r["findings"][0]["votes"] == {"wr_coverage": "omitted", "wr_coverage_b": None}
+
+    class NoJudge(Scripted):
+        def __call__(self, schema, role, user, usage=None, fast=False):
+            if role in DX.COVERAGE_JUDGES:
+                raise RuntimeError("judge down")
+            return super().__call__(schema, role, user, usage, fast)
+    with pytest.raises(RuntimeError, match="no coverage judge"):
+        DX.verify_answer("q", "answer", [POOL], None, NoJudge([([], "omitted")]))
+
+
+def test_gate_only_gaps_trigger_revision_but_do_not_block():
+    class Gated(Scripted):
+        def __call__(self, schema, role, user, usage=None, fast=False):
+            if role == "wr_material":
+                return DX.MaterialSet(findings=[DX.MaterialFinding(finding="m", evidence=["E03"], specifics=["hold time 2.1s"])])
+            return super().__call__(schema, role, user, usage, fast)
+    fake = Gated([([claim(cited=("E03",), supporting=("E03",))], "addressed")])   # judges say addressed; text lacks 2.1s
+    v = DX.verify_and_revise("q", "a vague answer", [POOL], None, fake)
+    assert v["rounds"][0]["gaps"] and not v["rounds"][0]["blocking_gaps"]           # strict gap, not blocking
+    assert v["revisions"] == 1                                                        # ...but it did trigger a revision
+    assert v["status"] == "verified"                                                  # and it does not restrict remediation

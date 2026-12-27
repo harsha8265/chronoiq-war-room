@@ -62,3 +62,8 @@
     - **Coverage:** the check missed the gap in this run. The revision was triggered by the deterministic correction rule.
     - **Historical cutoffs:** at 11:45 live retrieval did not return the correction. A second, more direct question was added after that failure, and it failed the same way. Both are reported.
     - **Verdict:** partially addressed.
+33. **Completeness check reliability (runs 2-3 and a Part C rerun).**
+    - **Run 2:** coverage became its own step, with two independent judges (stricter wins) and a deterministic specifics gate. The mechanism gap was flagged 3/3, but the check was over-strict because the specifics were verbatim quotes.
+    - **Run 3:** the specifics were recalibrated to short key facts with a 60% token match. This was tuned after seeing T5, which is disclosed. The gap was still flagged 3/3, and the revised T5 answer is verified.
+    - **Part C rerun:** strict gaps now only trigger a revision; only judge-found gaps can block. A genuine but immaterial contradicted claim still blocked remediation, which needs a materiality rule.
+    - **Run 2 War Room:** the verifier exhausted its output limit on both models, and the diagnosis failed safely as `verification_unavailable`.

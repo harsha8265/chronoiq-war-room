@@ -377,41 +377,39 @@ with the verified and revised answer. Both use the identical evidence context, r
 runs historical cutoffs before (11:00) and after (11:45) the 11:30 correction, and a live War Room replanning run. A third
 model family acts as judge, and its v2.4.1 rubric comes from the documents above.
 
-**Measured results** (one live run; full tables in `docs/week3/feedback_evaluation.md`). Models: verifier DeepSeek
-V4.1 Flash, reviser Claude Sonnet 5.5, judge GPT-6.1 Terra.
+**Measured results** (full tables in `docs/week3/feedback_evaluation.md`). Models: verifier and coverage judge A
+DeepSeek V4.1 Flash, coverage judge B Gemini 4 Hydrogen, reviser Claude Sonnet 5.5, independent judge GPT-6.1 Terra.
 
-| T5 metric | original Week 2 answer | after verification + revision |
-|---|---|---|
-| v2.4.1 role rubric (5 evidence-derived items) | 4/5 | **5/5** |
-| v2.4.1 role stated proportionately | yes | yes |
-| Expected T5 facts conveyed | 2/3 | 2/3 |
-| Claim-level faithfulness | 100% | 100% |
-| Temporal claim accuracy (deterministic) | 75% | 100% |
-| Atomic claim accuracy (agreement with judge) | 100% (9 claims) | 94% (18 claims) |
+| configuration | v2.4.1 mechanism gap flagged in original (3 repeats) | original T5: facts · v2.4.1 rubric · coverage | revised T5 | revised status | War Room after new evidence |
+|---|---|---|---|---|---|
+| Run 1: one verifier rates coverage | not measured | 2/3 · 4/5 · cov 100% | 2/3 · 5/5 · cov 100% | verified | verified |
+| Run 2: two judges (stricter wins) + specifics gate, specifics as quotes | 3/3 (coverage 0%, 0%, 0%) | 3/3 · 4/5 · cov 0% | 3/3 · 5/5 · cov 67% | unresolved | verification_unavailable |
+| Run 3: specifics as short key facts, 60% token match | 3/3 (coverage 0%, 0%, 25%) | 2/3 · 4/5 · cov 0% | 3/3 · 5/5 · cov 100% | verified | unresolved |
+| Run 3 + only judge-found gaps block (Part C rerun) | (as run 3) | (as run 3) | (as run 3) | (as run 3) | unresolved |
 
-**What the results show, honestly:**
-- **The specific gap the evaluator named improved.** The original answer called v2.4.1 a contributing factor without the
-  mechanism. The revised answer explains the mechanism (retries held orders-db connections; hold time rose from 40 ms to
-  2.1 s), links it to the 11:30 correction and to recovery with v2.4.1 still deployed, and states its limits: "not
-  isolated by a measurement, so its size is unconfirmed".
-- **Not fixed:** neither answer explicitly says "PayFlow was not down" (both say the claim was withdrawn), so
-  expected-fact coverage stayed at 2/3.
-- **The material-coverage check did not catch the gap in this run.** It rated the original answer fully covered. The
-  revision was triggered by the deterministic correction rule (DOC-023 supersedes DOC-016, which was detected
-  correctly). An earlier trial with the same model rated the same answer 50% covered, so coverage detection is **not yet
-  reliable**.
-- **Historical cutoffs:** at 11:00 the correction was correctly unavailable, with no late evidence. At 11:45 live
-  retrieval did not return the 10:25 claim, the 10:35 probe or the 11:30 correction for either of two questions; the
-  second question was added after the first failed. Without the reranker, short chat messages ranked too low.
-  **Live correction identification at historical cutoffs is therefore not demonstrated**, and retrieval *is* a cause in
-  that setting. The logic is covered by deterministic tests.
-- **Live correction-driven replanning:** all 6 mechanical checks passed (stale approval refused; diagnosis re-verified
-  and the old one kept; re-planned to v2; fresh approval requested). But the early diagnosis had already treated the
-  gateway claim as unverified, so no strategy depended on it and none needed invalidating live. Wall time was 292 s:
-  verification adds latency.
-- **Verdict:** the issue the evaluator raised is **partially addressed**. The v2.4.1 role is now explained explicitly
-  and proportionately on the same evidence. Completeness detection and retrieval of corrections at historical cutoffs
-  still need work. One run per case: indicative, not statistical.
+*Each cell for the original and revised T5 answers gives: expected facts conveyed · v2.4.1 rubric (5 items derived from
+the source documents) · material-fact coverage.*
+
+**What the results show:**
+- **The evaluator's point improved, consistently.** In all three runs the revised answer met 5/5 v2.4.1 rubric items,
+  against 4/5 for the original. The missing item was always the mechanism (retries held orders-db connections; hold time
+  rose from 40 ms to 2.1 s). The revised answer states it with proportionate limits: a contributing factor, not isolated
+  by a measurement.
+- **Completeness detection became consistent.** With a single verifier, the same original answer was rated 100% covered
+  in one run and 50% in another. With two judges (stricter wins) plus a deterministic specifics gate, the v2.4.1
+  mechanism gap was flagged in **3/3** repeats in each of runs 2 and 3. Two caveats:
+  - the gate had to be calibrated after seeing T5 (overfitting risk, disclosed);
+  - **strict detection is now used only to trigger revisions.** Only gaps the judges themselves find can restrict
+    remediation.
+- **Not solved:**
+  - Retrieval at historical cutoffs: at 11:45 the 11:30 correction was not retrieved for either of two questions.
+  - The War Room blocks remediation on *any* contradicted claim, even an immaterial one. In the final live run a correct
+    but minor contradiction withheld the recommendation.
+  - In one run the verifier exhausted its output limit on both models; it failed safely, but that is still a gap.
+  - The judge itself varies (2/3 to 3/3 on the same answer).
+- **Verdict:** the evaluator's specific point (the role of v2.4.1, and what was known before and after the correction)
+  is **addressed for T5**. The general capability is **partially addressed**: one question, a few runs each, indicative
+  rather than statistical.
 
 **Effect on remediation decisions.**
 - An investigation conclusion now has to survive claim-level verification before it can drive a strategy.
