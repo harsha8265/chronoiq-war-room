@@ -18,6 +18,8 @@ ChronoIQ War Room helps engineering and SRE teams resolve cascading software inc
 
 The Gen Academy, Week 3 ("Build Your AI Agent"): bring-your-own use case, Track 2 (LangChain + LangGraph). It builds on the Week 2 ChronoIQ temporal GraphRAG investigator (Builder of the Week).
 
+**▶ [Watch the demo video (4:54)](https://drive.google.com/file/d/10C_SaWHxIMUkOMgZcQr5AtmMGAYNd9ky/view?usp=drive_link)**
+
 Docs: [project report](docs/week3/project_report.md) · [agent framework](docs/week3/agent_framework.md) · [architecture](docs/week3/architecture.md) · [evaluation report](docs/week3/evaluation_report.md) · [demo script](docs/week3/demo_script.md)
 
 ## What makes it different
