@@ -4,6 +4,14 @@
 
 *Investigate. Simulate. Decide. Execute. Verify.*
 
+![ChronoIQ War Room: the twin proves one fix restores 6/6 services and the tempting restart restores 0/6; a human approves; recovery is verified on every service](docs/week3/images/war_room_hook.gif)
+
+**The problem.** In a cascading outage, the obvious fix (restart the loudest service) often does nothing, and you only find out after you have tried it in production.
+**What's different.** Before recommending anything, the War Room checks its own diagnosis statement by statement against the evidence, then tests every candidate fix on a digital twin of the infrastructure. A human approves, and recovery is verified on every affected service.
+**The proof.** In the live run above, restoring the database pool recovers 6/6 affected services in simulation; rolling back and restarting recover 0/6. The approved fix then recovered all six. [Two live runs](#two-live-runs-two-different-decisions) show the safety check making different decisions on different evidence.
+
+**Built on feedback.** The Week 2 evaluator found that one answer named the bad deploy but not its mechanism. I measured that gap, built claim-level verification and a two-judge completeness check to catch it, and re-measured across four benchmark runs until the gap was flagged in 9/9 repeats ([details](docs/week3/feedback_evaluation.md)).
+
 ChronoIQ War Room helps engineering and SRE teams resolve cascading software incidents. Specialised agents investigate together, and an infrastructure **digital twin** simulates competing remediation strategies in isolation, before anything is executed (**simulate before you execute**). A human selects and approves a strategy. Only that exact action is executed in the sandbox, and recovery is verified independently across every affected service.
 
 > ⚠️ All infrastructure, simulations and remediation use a **simplified, synthetic, rule-based digital twin** that runs locally. No real systems are accessed, and simulations are not guarantees of production behaviour.
@@ -16,6 +24,9 @@ Docs: [project report](docs/week3/project_report.md) · [agent framework](docs/w
 
 | A typical incident assistant | ChronoIQ War Room |
 |---|---|
+| Writes a confident diagnosis | **Checks its own diagnosis** statement by statement against the evidence: supported, contradicted, superseded by a later document, or not yet observable at the time |
+| Recommends whatever looks plausible | **Tests every fix on a digital twin first**; the recommendation is the one the simulation shows works |
+| Always gives an answer | **Withholds its recommendation when the diagnosis is unresolved**: the human must choose explicitly |
 | One agent proposes one fix | An Incident Commander delegates to Investigator, SRE and Impact agents **in parallel**, and consolidates their findings with deterministic conflict checks |
 | The fix is a guess | 2–4 runbook-backed strategies are **simulated on one immutable snapshot**, then ranked deterministically by recovery, disruption, speed and blast radius |
 | "Approve?" | The human sees projected outcomes, can **choose any eligible strategy**, reject, or request revisions |
@@ -58,6 +69,20 @@ The **Incident Commander engine** (the `incident_commander/` package) is the int
 All of it persists across restarts until you delete the files.
 
 ## Evaluation
+
+### Two live runs, two different decisions
+
+The same checkout-pool incident, run live twice with real models (the twin is synthetic):
+
+| | Recorded demo run | Validation run |
+|---|---|---|
+| Diagnosis check | **Unresolved**: material-fact coverage 86%, 95% of claims supported, after 1 revision | **Verified**: coverage 86% after 1 revision, no blocking gaps |
+| Recommendation | **Withheld**; the operator chose the pool restore explicitly | **Pool restore recommended** |
+| Simulation | Pool restore 6/6 · rollback 0/6 · restart 0/6 | Pool restore 6/6 · rollback 0/6 · restart 0/6 |
+| Outcome | Recovered, verified on all 6 affected services | Recovered, verified on all 6 affected services |
+| Agent time | 166 s | 315 s (one verifier call hit its output limit and fell back to a second model) |
+
+The verification step is not a rubber stamp: when it cannot confirm the diagnosis, the system stops recommending. Neither run meets the two-minute target; see [Known limitations](#known-limitations).
 
 The full results, with denominators and limitations, are in [docs/week3/evaluation_report.md](docs/week3/evaluation_report.md). The benchmark covers live end-to-end scenarios (cascade, independent payment outage, multiple failures, misleading hypothesis, wrong strategy choice, partial recovery, rejection, stale state, a new failure during approval, comparable strategies, transient and persistent failures, restart, prompt injection), deterministic simulation and governance checks, and an internal baseline comparison against the original Incident Commander workflow.
 

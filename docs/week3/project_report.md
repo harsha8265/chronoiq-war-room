@@ -41,6 +41,22 @@ when a new failure appeared during approval.
 
 These are measurements on a synthetic twin, not evidence of production reliability.
 
+![The twin proves one fix restores 6/6 services and the restart restores 0/6; a human approves; recovery is verified](https://raw.githubusercontent.com/harsha8265/chronoiq-war-room/main/docs/week3/images/war_room_hook.gif)
+
+**What sets it apart from an incident chatbot:** it checks its own diagnosis claim by claim against the evidence; it
+tests every fix on a digital twin before recommending it; it refuses a plan that went stale while waiting for approval;
+and it withholds its recommendation when it cannot confirm the diagnosis.
+
+**Two live runs, two different decisions.** The same incident was run live twice. In the recorded demo run the
+diagnosis check came out *unresolved* (material-fact coverage 86%, 95% of claims supported), so no recommendation was
+made and the operator chose the pool restore explicitly. In a later validation run the diagnosis was *verified* and the
+pool restore was recommended. Both runs simulated pool restore 6/6, rollback 0/6 and restart 0/6, and both recovered
+all six affected services. Agent time was 166 s and 315 s, so neither met the two-minute target (§21).
+
+**Built on Week 2 feedback.** The Week 2 evaluator found that one answer named the bad deploy but not its mechanism.
+That gap was measured, addressed with claim-level verification and a two-judge completeness check, and re-measured
+across four benchmark runs until it was flagged in 9/9 repeats (§17).
+
 ## 2. Problem and users
 
 **The problem.** During a cascading incident, on-call engineers and SREs:
